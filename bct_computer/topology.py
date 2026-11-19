@@ -231,11 +231,19 @@ class SheetComplex:
     def from_maximal_simplices(cls, maximal_simplices: Iterable[Sequence[str]], *,
                                max_dimension: int = 8,
                                max_simplices: int = 100_000) -> "SheetComplex":
+        if (not isinstance(max_dimension, int) or isinstance(max_dimension, bool)
+                or not 0 <= max_dimension <= 8):
+            raise ValueError("max_dimension must be between 0 and 8")
+        if (not isinstance(max_simplices, int) or isinstance(max_simplices, bool)
+                or not 1 <= max_simplices <= 100_000):
+            raise ValueError("max_simplices must be between 1 and 100000")
         faces: set[tuple[str, ...]] = set()
         for raw in maximal_simplices:
             simplex = tuple(raw)
             if not simplex or any(not isinstance(v, str) or not v for v in simplex):
                 raise ValueError("maximal simplices require non-empty string vertices")
+            if len(simplex) - 1 > max_dimension:
+                raise ValueError("simplex exceeds max_dimension")
             if len(set(simplex)) != len(simplex):
                 raise ValueError("a simplex cannot repeat a vertex")
             simplex = tuple(sorted(simplex))
