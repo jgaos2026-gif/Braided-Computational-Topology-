@@ -16,12 +16,33 @@ _FreeWord = tuple[int, ...]
 _Automorphism = tuple[_FreeWord, ...]
 
 
+def _validate_canonical_value(value: Any, path: str = "$") -> None:
+    """Accept a portable JSON subset: string keys, safe integers, no floats."""
+    if value is None or isinstance(value, (str, bool)):
+        return
+    if isinstance(value, int) and not isinstance(value, bool):
+        if abs(value) > 9_007_199_254_740_991:
+            raise ValueError(f"integer outside portable exact range at {path}")
+        return
+    if isinstance(value, float):
+        raise ValueError(f"floating-point values are not canonical at {path}; use decimal strings")
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _validate_canonical_value(item, f"{path}[{index}]")
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"object keys must be strings at {path}")
+            _validate_canonical_value(item, f"{path}.{key}")
+        return
+    raise ValueError(f"unsupported canonical value at {path}: {type(value).__name__}")
+
+
 def _canonical_json(value: Any) -> bytes:
-    try:
-        return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                          ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except (TypeError, ValueError) as exc:
-        raise ValueError("value is not canonical-JSON serializable") from exc
+    _validate_canonical_value(value)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def _sha256(data: bytes) -> str:
@@ -112,8 +133,9 @@ class BraidWord:
             if (not isinstance(index, int) or isinstance(index, bool)
                     or not 1 <= index < self.strands):
                 raise ValueError("generator index must be in [1, strands-1]")
-            if sign not in (-1, 1) or isinstance(sign, bool):
-                raise ValueError("crossing sign must be +1 or -1")
+            if (not isinstance(sign, int) or isinstance(sign, bool)
+                    or sign not in (-1, 1)):
+                raise ValueError("crossing sign must be integer +1 or -1")
             normalized.append((index, sign))
         object.__setattr__(self, "crossings", tuple(normalized))
 
@@ -238,7 +260,13 @@ class SheetComplex:
                 or not 1 <= max_simplices <= 100_000):
             raise ValueError("max_simplices must be between 1 and 100000")
         faces: set[tuple[str, ...]] = set()
+        processed = 0
         for raw in maximal_simplices:
+            processed += 1
+            if processed > max_simplices:
+                raise ValueError("maximal simplex input budget exceeded")
+            if not isinstance(raw, (tuple, list)):
+                raise ValueError("each maximal simplex must be a tuple or list of vertices")
             simplex = tuple(raw)
             if not simplex or any(not isinstance(v, str) or not v for v in simplex):
                 raise ValueError("maximal simplices require non-empty string vertices")
