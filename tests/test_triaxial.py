@@ -64,6 +64,12 @@ class TriaxialRouterTests(unittest.TestCase):
                 route = compute_route(start, end)
                 self.assertTrue(verify_route(route, start=start, end=end))
 
+    def test_non_sequence_and_boolean_coordinates_rejected(self):
+        with self.assertRaises(ValueError):
+            compute_route(7, (2, 2, 2))
+        with self.assertRaises(ValueError):
+            compute_route((False, 0, 0), (2, 2, 2))
+
     def test_verifier_rejects_modified_path(self):
         route = compute_route((0, 0, 0), (2, 2, 2))
         altered = type(route)(route.states[:-1], route.anchors)
