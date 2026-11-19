@@ -38,6 +38,30 @@ class BraidTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             BraidWord(3, ((1, 0),))
 
+    def test_float_sign_rejected(self):
+        with self.assertRaisesRegex(ValueError, "integer"):
+            BraidWord(3, ((1, 1.0),))
+
+    def test_boolean_sign_rejected(self):
+        with self.assertRaises(ValueError):
+            BraidWord(3, ((1, True),))
+
+    def test_non_string_event_key_rejected(self):
+        with self.assertRaisesRegex(ValueError, "keys must be strings"):
+            BraidWord(2, ()).eth([{1: "numeric key"}])
+
+    def test_ambiguous_json_key_collision_rejected(self):
+        with self.assertRaisesRegex(ValueError, "keys must be strings"):
+            BraidWord(2, ()).eth([{1: "a", "1": "b"}])
+
+    def test_float_event_value_rejected(self):
+        with self.assertRaisesRegex(ValueError, "floating-point"):
+            BraidWord(2, ()).eth([{"measurement": 1.25}])
+
+    def test_unsafe_integer_event_value_rejected(self):
+        with self.assertRaisesRegex(ValueError, "portable exact range"):
+            BraidWord(2, ()).eth([{"counter": 9_007_199_254_740_992}])
+
     def test_crossing_budget_rejected(self):
         with self.assertRaisesRegex(ValueError, "crossing budget"):
             BraidWord(2, tuple((1, 1) for _ in range(4097)))
@@ -121,6 +145,15 @@ class SheetTests(unittest.TestCase):
     def test_duplicate_simplex_rejected(self):
         with self.assertRaises(ValueError):
             SheetComplex((("a",), ("a",)))
+
+    def test_string_is_not_accepted_as_maximal_simplex(self):
+        with self.assertRaisesRegex(ValueError, "tuple or list"):
+            SheetComplex.from_maximal_simplices(["abc"])
+
+    def test_duplicate_maximal_input_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "input budget"):
+            SheetComplex.from_maximal_simplices(
+                [("a",), ("a",)], max_simplices=1)
 
 
 if __name__ == "__main__":
