@@ -46,6 +46,11 @@ class BraidTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "strands"):
             BraidWord(65, ())
 
+    def test_action_expansion_budget_rejected(self):
+        word = BraidWord(3, ((1, 1), (2, -1)) * 50)
+        with self.assertRaisesRegex(ValueError, "expansion budget"):
+            word.action()
+
     def test_tes_ignores_equivalent_word_spelling(self):
         a = BraidWord(3, ((1, 1), (2, 1), (1, 1)))
         b = BraidWord(3, ((2, 1), (1, 1), (2, 1)))
