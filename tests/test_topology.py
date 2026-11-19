@@ -110,6 +110,14 @@ class SheetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SheetComplex((), max_simplices=100_001)
 
+    def test_factory_rejects_unbounded_budget_before_expansion(self):
+        with self.assertRaises(ValueError):
+            SheetComplex.from_maximal_simplices([], max_simplices=10**12)
+
+    def test_factory_rejects_unbounded_dimension_before_expansion(self):
+        with self.assertRaises(ValueError):
+            SheetComplex.from_maximal_simplices([], max_dimension=10**12)
+
     def test_duplicate_simplex_rejected(self):
         with self.assertRaises(ValueError):
             SheetComplex((("a",), ("a",)))
