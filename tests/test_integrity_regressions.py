@@ -1,0 +1,89 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from bct_computer.core import HashChainLedger, IntegrityStore
+
+
+class IntegrityRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.root = base / "managed"
+        self.state = base / "state"
+        self.root.mkdir()
+        (self.root / "a.txt").write_text("original", encoding="utf-8")
+        self.store = IntegrityStore(self.root, self.state)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_missing_file_is_reported(self):
+        self.store.enroll()
+        (self.root / "a.txt").unlink()
+        findings = self.store.scan()
+        self.assertEqual([(x["path"], x["status"]) for x in findings],
+                         [("a.txt", "MISSING")])
+
+    def test_unexpected_file_is_reported(self):
+        self.store.enroll()
+        (self.root / "new.txt").write_text("new", encoding="utf-8")
+        findings = {x["path"]: x["status"] for x in self.store.scan()}
+        self.assertEqual(findings["new.txt"], "UNEXPECTED")
+
+    def test_scan_does_not_modify_changed_source(self):
+        self.store.enroll()
+        source = self.root / "a.txt"
+        source.write_text("changed", encoding="utf-8")
+        self.assertEqual(self.store.scan()[0]["status"], "CHANGED")
+        self.assertEqual(source.read_text(encoding="utf-8"), "changed")
+
+    def test_snapshot_round_trip_contains_expected_bytes(self):
+        snapshot = self.store.snapshot()
+        self.assertEqual((snapshot / "a.txt").read_bytes(), b"original")
+        manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("a.txt", manifest["files"])
+
+    def test_tampered_snapshot_is_rejected(self):
+        snapshot = self.store.snapshot()
+        (snapshot / "a.txt").write_text("tampered", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+
+    def test_restore_path_traversal_is_rejected(self):
+        snapshot = self.store.snapshot()
+        with self.assertRaises(ValueError):
+            self.store.restore_file(snapshot, "../outside.txt", approved=True)
+
+    def test_quarantine_path_traversal_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.store.quarantine_copy("../outside.txt")
+
+    def test_ledger_truncation_breaks_chain(self):
+        ledger = HashChainLedger(self.state / "evidence.jsonl")
+        ledger.append("FIRST")
+        ledger.append("SECOND")
+        lines = ledger.path.read_text(encoding="utf-8").splitlines()
+        ledger.path.write_text(lines[1] + "\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ledger.verify()
+
+    def test_malformed_ledger_is_rejected(self):
+        ledger = HashChainLedger(self.state / "evidence.jsonl")
+        ledger.path.write_text("{not-json}\n", encoding="utf-8")
+        with self.assertRaises((ValueError, json.JSONDecodeError)):
+            ledger.verify()
+
+    def test_ledger_detects_record_edit(self):
+        ledger = HashChainLedger(self.state / "evidence.jsonl")
+        ledger.append("ORIGINAL", {"n": 1})
+        row = json.loads(ledger.path.read_text(encoding="utf-8"))
+        row["event"] = "ALTERED"
+        ledger.path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ledger.verify()
+
+
+if __name__ == "__main__":
+    unittest.main()
