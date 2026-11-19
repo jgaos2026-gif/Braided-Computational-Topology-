@@ -284,3 +284,34 @@ A test proves only the behavior it actually exercises. Simulated RAM pressure is
 Do not claim “no freezes,” “hacker-proof,” “tamper-proof,” “zero data loss,” “autonomous self-healing,” or system-wide protection without a defined threat model and evidence that specifically supports the claim.
 
 Use “prototype,” “designed to,” and “measured in this environment” where appropriate. Publish negative and inconclusive results. No release gate is passed by documentation alone.
+
+
+## 14. Topological Integrity Engine (TIE-1) — Experimental Addition
+
+**Status:** Experimental reference implementation on branch `research/tie1-topological-integrity-engine`; not a production gate.
+
+TIE-1 is an additive analysis module. It does not replace the integrity store, evidence ledger, SB688, SB689, SB690, SB712, Phoenix, or Windows security boundaries.
+
+It provides two bounded mathematical representations:
+
+1. **Braid algebra:** Artin generators and inverses evaluated through the Artin action on a free group. The reference relation checker checks inverse cancellation, adjacent braid relations, and distant-generator commutation.
+2. **Higher-order sheet model:** finite abstract simplicial complexes in which every non-empty face must be present. These represent n-way relationships among persistent BCT entities; they are combinatorial data structures, not physical sheets or extra dimensions.
+
+TIE-1 integrates with the desktop rooms as follows:
+
+- **Braid Room:** read-only display of strand/crossing and sheet relationships, HOT/WARM/COLD placement, TES and ETH.
+- **Proof Room:** relation checks, sheet-closure validation, deterministic exports, and failure evidence.
+- **Control Room:** status and operator explanation only; no policy bypass.
+- **SB689:** authorizes the requested analysis scope.
+- **SB690:** stages inputs and records the analysis transaction.
+- **SB688:** applies existing containment policy to failed or malformed artifacts.
+- **SB712:** may attest selected outputs only through separately configured independent witnesses.
+- **Phoenix:** may rebuild analysis caches from certified sources and re-run validation; no unverified promotion.
+
+**TES** is a versioned SHA-256 fingerprint of strand count, canonical Artin action, state digest, and policy digest. **ETH** is a versioned SHA-256 fingerprint of the literal crossing word and ordered event trace. Neither is a digital signature or independent witness.
+
+Initial reference hard limits: 64 strands, 4,096 crossings, 100,000 expanded free-group tokens, simplex dimension 0–8, and 100,000 simplices. The module is analysis-only and cannot modify protected state or promote trust.
+
+Retention requires controlled comparison against a simpler canonical event-graph/state-machine baseline. Keep TIE-1 as a mandatory runtime gate only if it demonstrates measurable benefit in equivalence detection, reconstruction, multi-party relationship validation, or anomaly detection without unacceptable CPU, RAM, latency, evidence-growth, or operator-complexity cost. Otherwise retain it as an optional analysis/visualization feature.
+
+See [BCT_TOPOLOGICAL_INTEGRITY_ENGINE.md](BCT_TOPOLOGICAL_INTEGRITY_ENGINE.md) for mathematics, transaction flow, adversarial tests, limits, and non-claims.
