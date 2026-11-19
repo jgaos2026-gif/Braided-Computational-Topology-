@@ -138,3 +138,18 @@ Every test report should record commit SHA, OS build, Python version, hardware, 
 ## 5. Release gates
 
 Do not label a release self-healing, tamper-proof, hacker-proof, freeze-proof, or zero-data-loss. Use the narrowest accurate description supported by reproducible tests. Advance a feature only when its implementation, tests, Windows validation, and evidence artifacts are all present.
+
+## 6. Integrated next-generation architecture decisions
+
+The proposal has been incorporated as a **proposed specification**, not as proof that the features exist. See [BCT_COMPUTER_NEXT_GENERATION_SPEC.md](BCT_COMPUTER_NEXT_GENERATION_SPEC.md).
+
+Additional design requirements:
+
+- **Authority separation:** AVA coordinates but cannot authorize itself. SB689 admits operations, SB690 brokers transactions, SB688 enforces scoped containment, SB712 supplies genuinely independent witness agreement, and Phoenix coordinates approval-gated recovery. Windows retains OS authority.
+- **Resource Governor modes:** Observe-only → Recommend → Controlled execution. Controlled execution is limited to BCT-owned or explicitly enrolled workloads. No indiscriminate termination, unrelated-process trimming, or paging-file manipulation.
+- **Transactional braid movement:** source verification → staged destination → destination verification → durable journal → commit → source release only when retention policy allows.
+- **Failure-domain independence:** separate device/service, credentials, signing keys, and checkpoint witnesses. Multiple folders or processes sharing one administrator account are not independent.
+- **Stitch Brick contracts:** versioned schemas, narrow authority, resource budgets, timeout/cancellation, failure isolation, health reporting, audit events, migration rules, and conformance tests.
+- **Evidence metadata:** each run records commit SHA, OS build, Python/runtime version, hardware, workload, command, UTC timestamps, pass/fail/skip counts, raw output, and artifact digests.
+
+The development sequence is now V0.2 foundation hardening; V0.3 observe-only Resource Governor; V0.4 transactional Braid Scheduler; V0.5 sectional recovery and independent witnesses; V0.6 authenticated interactive rooms; V1.0 signed deployment and independent security review. Observe-only telemetry can be developed alongside V0.2, but workload control is blocked until its safety gates pass.
