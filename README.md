@@ -9,10 +9,12 @@ This repository is the research and reference-implementation home for **Braided 
 - `braid_field_engine.py`: transactional simulation/research engine, not a Windows resource manager.
 - `ARCHITECTURE_SPEC.md`: wider BCT/OASIS architecture specification.
 - `README_OMEGA72_SEED.md`: OMEGA-72 research seed.
-- `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
-- `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
+- `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, verified restoration, and bounded TIE-1 topology analysis.
+- `bct_computer/topology.py`: experimental Artin braid action, TES/ETH fingerprints, and bounded abstract simplicial-complex validation. Analysis only; not a trust or cryptographic authority.
+- `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, rooms, and TIE-1 integration.
+- `docs/BCT_TOPOLOGICAL_INTEGRITY_ENGINE.md`: TIE-1 mathematical model, integration flow, hard limits, tests, and non-claims.
 - `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
-- `tests/`: deterministic unit tests for the reference runtime.
+- `tests/`: deterministic unit tests for the reference runtime and TIE-1.
 
 ## Product boundary
 
@@ -30,6 +32,18 @@ The initial reference runtime observes state, hashes only explicitly enrolled fo
 
 This is a data-placement architecture. SSD is not equivalent to RAM, and the design does not make an arbitrary large model fit into 8 GB. Performance claims require same-machine, same-workload baseline comparisons.
 
+## TIE-1 topology analysis
+
+TIE-1 is an experimental analysis layer, not an admission gate or security boundary. It checks bounded Artin braid relations, derives TES from the canonical Artin action plus state/policy digests, derives ETH from the exact ordered trace, and validates finite abstract simplicial complexes used to model higher-order relationships.
+
+Run the Proof Room topology check:
+
+```powershell
+python -m bct_computer.cli topology --strands 3 --crossing 1:1 --crossing 2:-1
+```
+
+The command is analysis-only. It does not authorize operations, sign evidence, establish independent quorum, or promote state.
+
 ## Security and recovery rules
 
 - No trust promotion based on a single self-reported status.
@@ -45,7 +59,7 @@ Python 3.10+ is recommended. Core integrity functions use the standard library.
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m unittest discover -s tests -v
 python -m bct_computer.cli --help
 ```
@@ -53,7 +67,7 @@ python -m bct_computer.cli --help
 Run the Windows bootstrap from the repository root:
 
 ```powershell
-.\windows\Install-BCTComputer.ps1
+.\\windows\\Install-BCTComputer.ps1
 ```
 
 The bootstrap creates an isolated environment, runs tests, and creates starter desktop entry points. It does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
@@ -62,4 +76,4 @@ The bootstrap creates an isolated environment, runs tests, and creates starter d
 
 This is an engineering reference implementation, not a certified security product. The tests cover only the behavior represented in the test suite. No claim of “no freezes,” “no hackers,” or zero data loss is made. Those outcomes require threat modeling, Windows integration, adversarial testing, independent review, and measured baseline comparisons.
 
-See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the integrated architecture. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
+See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the integrated architecture. See [docs/BCT_TOPOLOGICAL_INTEGRITY_ENGINE.md](docs/BCT_TOPOLOGICAL_INTEGRITY_ENGINE.md) for TIE-1. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
