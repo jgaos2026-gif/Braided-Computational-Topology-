@@ -50,7 +50,10 @@ class HashChainLedger:
         return item
     def verify(self) -> dict[str, Any]:
         head = self._head()
-        count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
+        count = 0
+        if self.path.exists():
+            with self.path.open("r", encoding="utf-8") as stream:
+                count = sum(1 for line in stream if line.strip())
         return {"valid": True, "records": count, "head": head}
 
 class IntegrityStore:
