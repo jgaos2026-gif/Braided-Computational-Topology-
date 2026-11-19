@@ -58,6 +58,10 @@ class BraidTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "floating-point"):
             BraidWord(2, ()).eth([{"measurement": 1.25}])
 
+    def test_non_mapping_event_rejected(self):
+        with self.assertRaisesRegex(ValueError, "each event must be a mapping"):
+            BraidWord(2, ()).eth(["not-an-event-object"])
+
     def test_unsafe_integer_event_value_rejected(self):
         with self.assertRaisesRegex(ValueError, "portable exact range"):
             BraidWord(2, ()).eth([{"counter": 9_007_199_254_740_992}])
