@@ -1,244 +1,64 @@
-# Braided Computational Topology (BCT)
+# Braided Computation Topology (BCT)
 
-> **JGA Enterprise — Research & Architecture Overview**
+**JGA Enterprises | Research, architecture, and BCT Computer engineering**
 
----
+This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a Windows-resident layer intended to help resource-constrained computers run workloads more predictably while improving integrity monitoring and recoverability. It does not replace Windows.
 
-## What Is BCT?
+## Repository contents
 
-Braided Computational Topology is the unifying architectural idea behind the JGA Enterprise ecosystem.
+- `braid_field_engine.py`: transactional simulation/research engine, not a Windows resource manager.
+- `ARCHITECTURE_SPEC.md`: wider BCT/OASIS architecture specification.
+- `README_OMEGA72_SEED.md`: OMEGA-72 research seed.
+- `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
+- `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
+- `tests/`: deterministic unit tests for the reference runtime.
 
-Instead of treating a computer as a single linear pipeline, BCT separates responsibilities into distinct **braids** that interact only through controlled verification checkpoints.
+## Product boundary
 
-| Braid | Responsibility |
-|---|---|
-| Memory braid | Isolated memory state and access control |
-| Processing braid | Computation under policy constraints |
-| Security braid | Threat detection and enforcement |
-| Recovery braid | Detect, isolate, repair, verify, promote |
-| Communication braid | Message passing between nodes and systems |
-| Verification braid | Independent validation at every crossing |
-| Storage braid | Append-only, immutable evidence ledger |
+BCT Computer sits **on top of Windows**. Windows remains the operating system, scheduler, memory manager, security boundary, and driver environment. This project does not replace the Windows kernel or claim privileged control of all memory.
 
-Each braid has its own rules. Braids cross each other only at **controlled checkpoints**, borrowing structural patterns from braided topology, knot theory, graph theory, quantum error correction, distributed systems, and biological immune systems.
+The initial reference runtime observes state, hashes only explicitly enrolled folders, records timestamped hash-chained events, copies suspicious content into quarantine evidence, and restores only from a verified snapshot after explicit operator approval. It does not silently delete or overwrite user files, disable Microsoft Defender, or expose a network listener.
 
-BCT does **not** claim quantum hardware behavior. It borrows structural patterns from those fields and applies them to conventional software architecture.
+## Memory braid
 
----
+| Tier | Backing | Role |
+|---|---|---|
+| HOT | RAM | Small active working set and bounded cache |
+| WARM | SSD | Staged, dependency-aware working set |
+| COLD | SSD / external protected storage | Content-addressed objects, manifests, snapshots, recovery history |
 
-## JGA Enterprise — Product Family
+This is a data-placement architecture. SSD is not equivalent to RAM, and the design does not make an arbitrary large model fit into 8 GB. Performance claims require same-machine, same-workload baseline comparisons.
 
-The long-term goal is a collection of modular systems that work together but can also operate independently.
+## Security and recovery rules
 
-| Product | Role |
-|---|---|
-| JGA Graphic Arts | Business operations — customer management, production, payments, delivery |
-| JGA Enterprise OS | Base operating environment |
-| OASIS | Unified operating environment and owner interface |
-| IronLink3 | Command center — control, monitoring, orchestration, policy enforcement |
-| IronClaw3 | Protection — watchdog, process inspection, corruption detection, local defense |
-| Stitch Brick family | Backbone verification and recovery infrastructure |
-| BRAID ISA | Research kernel — braided instruction set architecture |
+- No trust promotion based on a single self-reported status.
+- No recovery from a source that has not passed integrity verification.
+- Preserve the last known-good checkpoint and all incident evidence.
+- Three copies checked by one process are not an independent quorum.
+- A second folder or partition on the same SSD is not an independent backup.
+- Human approval is required before restoring protected files.
 
----
+## Quick start
 
-## Stitch Brick Technology
+Python 3.10+ is recommended. Core integrity functions use the standard library.
 
-Stitch Brick is the backbone of the ecosystem. Current concepts:
-
-- Verification-first
-- Append-only evidence
-- Immutable ledger
-- Quarantine and isolation
-- Recovery and rollback
-- Self-healing
-- Authority separation
-- Trust scoring
-- Checkpoint promotion
-- Merkle verification
-- Replicated storage
-- Vector clocks
-- Parity recovery
-- Watchdogs
-
-### Core Laws
-
-> **No active state becomes trusted state without verification, validation, and certification — three times.**
-
-> **Nothing touches the Spine.**
-
-These principles also appear in the `README_OMEGA72_SEED.md` seed document.
-
-### Stitch Brick Models
-
-| Model | Notes |
-|---|---|
-| SB688 | |
-| SB689 | |
-| SB699 | |
-| SB701 | |
-| SB712 | |
-
----
-
-## The Spine
-
-The Spine is treated like an immune system.
-
-- Everything else can fail. The Spine cannot.
-- Nothing writes directly to it.
-- Everything must prove itself before it is allowed near the Spine.
-
----
-
-## Phoenix Recovery
-
-Recovery is a first-class concern, not an afterthought.
-
-**Node types:**
-- Ghost snapshots
-- Hunter nodes
-- Warrior nodes
-- Repair nodes
-- Verification nodes
-- Certification nodes
-- RAM Guard
-- Convoy recovery
-- Cold storage
-- Automatic rollback
-
-**Recovery philosophy:**
-
-```
-Detect → Isolate → Repair → Verify → Promote
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -v
+python -m bct_computer.cli --help
 ```
 
-Instead of pretending attacks or failures never happen, the system is designed to survive them and produce verifiable evidence of the recovery.
+Run the Windows bootstrap from the repository root:
 
----
+```powershell
+.\windows\Install-BCTComputer.ps1
+```
 
-## IronLink3
+The bootstrap creates an isolated environment, runs tests, and creates starter desktop entry points. It does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
 
-IronLink3 is the command center.
+## Evidence status
 
-- Control room and orchestration
-- Monitoring and health dashboard
-- Policy enforcement
-- Evidence viewer
-- Node manager
-- Deployment controller
-- Owner interface for every Brick
+This is an engineering reference implementation, not a certified security product. The tests cover only the behavior represented in the test suite. No claim of “no freezes,” “no hackers,” or zero data loss is made. Those outcomes require threat modeling, Windows integration, adversarial testing, independent review, and measured baseline comparisons.
 
----
-
-## IronClaw3
-
-IronClaw3 focuses on local protection.
-
-- Watchdog processes
-- Policy enforcement
-- Process inspection
-- Corruption detection
-- Behavior monitoring
-- Local defense
-- Fail-safe shutdowns
-
----
-
-## OASIS
-
-OASIS is the operating environment. Instead of opening programs, users enter the OASIS and access:
-
-- Brick 1 (Graphic Arts, Customer, Payments, Production, Delivery, Automation)
-- Brick 2 (Data Integrity, Recovery, Verification, Infrastructure, Research)
-- Brick 3 (Music, Social, Content, Agent System, Booking)
-- Owner Room
-- State Bricks
-- AVA, VERA, VERUS, ORION
-
----
-
-## BRAID ISA — Research Kernel
-
-The BRAID ISA replaces linear instruction flow with braided instruction families.
-
-| Family | Examples |
-|---|---|
-| Integrity actions | Hash, verify, certify |
-| Routing actions | Route, isolate, checkpoint |
-| Recovery actions | Snapshot, rollback, repair |
-| Authority actions | Promote, demote, quarantine |
-
-> This is an honest research prototype, not a shipping processor architecture. The goal is to explore whether a braided instruction model produces measurable advantages in correctness or resilience.
-
----
-
-## Business Strategy
-
-Possible product and service directions:
-
-- Licensing
-- Enterprise security platform
-- Data integrity platform
-- Industrial recovery
-- Government resilience
-- Critical infrastructure
-- AI verification and monitoring
-- Autonomous monitoring
-- Consulting
-
----
-
-## Engineering Philosophy
-
-These ideas appear consistently throughout the project:
-
-- Verification over trust
-- Recovery over perfection
-- Evidence over claims
-- Modular over monolithic
-- Fail safely
-- Immutable history
-- Low-resource operation
-- Independent validation
-- Human approval for critical actions
-
----
-
-## Current Status
-
-### Strongest areas
-- Clear architectural philosophy
-- Strong emphasis on verification and resilience
-- Modular product vision with consistent design language
-- Growing portfolio of components that fit together
-
-### What needs the most work
-- Formal mathematical foundation for BCT
-- Benchmarks comparing BCT architecture with conventional systems
-- Production-quality implementations beyond prototypes
-- Technical papers and peer review
-- Live demonstrations showing measurable advantages
-- Clear APIs and developer documentation
-
----
-
-## Research Influences
-
-BCT borrows structural patterns (not hardware claims) from:
-
-- Braided topology and knot theory
-- Graph theory and mesh networks
-- Quantum error correction models
-- Distributed systems theory
-- Biological immune system design
-
----
-
-## Repository Structure
-
-This repository is the research home for Braided Computational Topology. Additional modules live in their own repositories within the JGA Enterprise organization.
-
----
-
-*JGA Enterprise — Verification. Resilience. Modular Design.*
+See [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md) and [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md).

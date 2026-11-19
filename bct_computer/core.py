@@ -1,0 +1,110 @@
+from __future__ import annotations
+import hashlib, json, os, shutil, tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def atomic_write(path: Path, data: bytes) -> None:
+    path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        os.replace(temp, path)
+    except Exception:
+        try: os.unlink(temp)
+        except OSError: pass
+        raise
+
+class HashChainLedger:
+    def __init__(self, path: Path):
+        self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
+    def _head(self) -> str:
+        previous = "0" * 64
+        if not self.path.exists(): return previous
+        with self.path.open("r", encoding="utf-8") as f:
+            for number, line in enumerate(f, 1):
+                item = json.loads(line); supplied = item.pop("record_hash", None)
+                if item.get("previous_hash") != previous: raise ValueError("Ledger predecessor mismatch at line " + str(number))
+                canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                if supplied != actual: raise ValueError("Ledger hash mismatch at line " + str(number))
+                previous = actual
+        return previous
+    def append(self, event: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+        item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
+        canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        with self.path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
+        return item
+    def verify(self) -> dict[str, Any]:
+        head = self._head()
+        count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
+        return {"valid": True, "records": count, "head": head}
+
+class IntegrityStore:
+    """Explicitly enrolled directory monitor. Scans never alter source files."""
+    def __init__(self, root: Path, state_dir: Path):
+        self.root = Path(root).resolve(); self.state = Path(state_dir).resolve()
+        if self.root == self.state or self.root in self.state.parents or self.state in self.root.parents:
+            raise ValueError("Managed root and state directory must be separate, non-nested paths")
+        self.manifest_path = self.state / "manifest.json"; self.quarantine = self.state / "quarantine"; self.snapshots = self.state / "snapshots"
+        self.ledger = HashChainLedger(self.state / "evidence.jsonl")
+    def _files(self):
+        if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
+        for p in sorted(self.root.rglob("*")):
+            if not p.is_symlink() and p.is_file(): yield p
+    def build_manifest(self):
+        return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
+    def enroll(self):
+        m = self.build_manifest(); data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(self.manifest_path, data)
+        self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
+    def scan(self):
+        if not self.manifest_path.is_file(): raise FileNotFoundError("Run enroll() before scan()")
+        expected = json.loads(self.manifest_path.read_text(encoding="utf-8"))["files"]
+        actual = {p.relative_to(self.root).as_posix(): p for p in self._files()}; results=[]
+        for rel in sorted(set(expected) | set(actual)):
+            if rel not in expected: status, old, new = "UNEXPECTED", None, sha256_file(actual[rel])
+            elif rel not in actual: status, old, new = "MISSING", expected[rel], None
+            else:
+                old, new = expected[rel], sha256_file(actual[rel]); status = "OK" if old == new else "CHANGED"
+            results.append({"path": rel, "status": status, "expected_sha256": old, "actual_sha256": new})
+        self.ledger.append("INTEGRITY_SCAN", {"findings": len(results), "issues": sum(x["status"] != "OK" for x in results)})
+        return results
+    def quarantine_copy(self, relative_path: str) -> Path:
+        source = (self.root / relative_path).resolve()
+        if self.root not in source.parents or source.is_symlink() or not source.is_file(): raise ValueError("Path must be a regular file inside enrolled root")
+        digest = sha256_file(source); target = self.quarantine / (digest[:16] + "-" + source.name + ".evidence"); target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists(): shutil.copy2(source, target)
+        if sha256_file(target) != digest: raise IOError("Quarantine copy hash mismatch")
+        self.ledger.append("QUARANTINE_COPY_VERIFIED", {"path": relative_path, "sha256": digest, "evidence": target.name}); return target
+    def snapshot(self) -> Path:
+        m = self.build_manifest(); generation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"); dest = self.snapshots / generation; dest.mkdir(parents=True, exist_ok=False)
+        for rel, digest in m["files"].items():
+            src = self.root / rel; out = dest / rel; out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, out)
+            if sha256_file(out) != digest: raise IOError("Snapshot verification failed: " + rel)
+        payload = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(dest / "manifest.json", payload)
+        self.ledger.append("SNAPSHOT_CREATED", {"generation": generation, "files": len(m["files"]) }); return dest
+    def restore_file(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
+        if not approved: raise PermissionError("Restore requires explicit operator approval")
+        snap = Path(snapshot_dir).resolve(); manifest = json.loads((snap / "manifest.json").read_text(encoding="utf-8")); expected = manifest["files"].get(relative_path)
+        if not expected: raise ValueError("File absent from snapshot manifest")
+        source = (snap / relative_path).resolve()
+        if snap not in source.parents or not source.is_file() or sha256_file(source) != expected: raise ValueError("Recovery source failed path or hash verification")
+        target = (self.root / relative_path).resolve()
+        if self.root not in target.parents: raise ValueError("Restore target escapes enrolled root")
+        if target.exists(): self.quarantine_copy(relative_path)
+        atomic_write(target, source.read_bytes())
+        if sha256_file(target) != expected: raise IOError("Restored file failed post-write verification")
+        self.ledger.append("RESTORE_VERIFIED", {"path": relative_path, "sha256": expected, "snapshot": snap.name})
