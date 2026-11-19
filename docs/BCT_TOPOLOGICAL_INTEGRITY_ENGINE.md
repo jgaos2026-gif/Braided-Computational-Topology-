@@ -27,6 +27,8 @@ The inverse map is implemented explicitly. Free-group words are reduced by cance
 
 TES and ETH are content fingerprints, not signatures. They do not authenticate who created a record. Authenticity requires a separate signature and key-management layer. A trusted digest or signed checkpoint must be retained outside the mutable record store to detect wholesale rewriting.
 
+Canonicalization uses a deliberately restricted portable JSON subset: object keys must be strings; integers must remain within the exact interoperable range of +/- 9,007,199,254,740,991; floating-point values are rejected and must be encoded as decimal strings with an explicitly defined unit/scale. This avoids ambiguous key coercion and cross-runtime floating-point serialization differences. The encoding is versioned BCT canonical JSON, not a claim of full RFC 8785/JCS compliance.
+
 ## 3. Higher-order sheets
 
 TIE-1 models a sheet as a finite abstract simplicial complex. Vertices identify persistent BCT entities or states. Edges represent pairwise relationships, triangles three-way relationships, tetrahedra four-way relationships, and higher simplices larger jointly constrained sets.
