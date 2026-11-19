@@ -56,6 +56,14 @@ class TriaxialRouterTests(unittest.TestCase):
                                              start_parity=1 - parity, end_parity=parity)
                     self.assertEqual(backward.states, tuple(reversed(forward.states)))
 
+    def test_all_729_endpoint_pairs_produce_valid_routes(self):
+        from itertools import product
+        cells = tuple(product(range(3), repeat=3))
+        for start in cells:
+            for end in cells:
+                route = compute_route(start, end)
+                self.assertTrue(verify_route(route, start=start, end=end))
+
     def test_verifier_rejects_modified_path(self):
         route = compute_route((0, 0, 0), (2, 2, 2))
         altered = type(route)(route.states[:-1], route.anchors)
