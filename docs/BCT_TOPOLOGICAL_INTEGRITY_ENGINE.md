@@ -81,10 +81,10 @@ No topology result directly modifies protected files or changes a certified stat
 - Non-canonical JSON values, including NaN, are rejected.
 - Missing simplex faces, repeated vertices, duplicate simplices, excessive dimension, and simplex-budget exhaustion.
 - Deterministic output under reordered input vertices.
-- Memory/time behavior at every configured limit.
+- Artin-action expansion budget exhaustion and invalid CLI requests.
 - Surrounding policy must prevent malformed or stale output promotion.
 
-The initial unit suite checks algebraic relations for 2–8 strands and tests input validation, TES/ETH separation, sheet closure, determinism, and resource caps. This does not replace property-based fuzzing, model checking, Windows filesystem tests, independent code review, or comparative performance testing.
+The initial local prototype suite passed 25 tests, including algebraic relations for 2–8 strands, TES/ETH separation, sheet closure, deterministic encoding, resource caps, and valid/invalid CLI behavior. These tests are not yet a Windows integration, penetration, property-based fuzzing, model-checking, or comparative performance campaign.
 
 ## 6. Limitations and non-claims
 
@@ -98,6 +98,6 @@ The initial unit suite checks algebraic relations for 2–8 strands and tests in
 
 ## 7. Retention gate
 
-Keep TIE-1 only if controlled comparison shows measurable benefit over a simpler canonical event graph/state-machine baseline: more precise equivalence detection, stronger reconstruction, clearer multi-party relationship validation, or useful anomaly detection without unacceptable CPU, RAM, latency, evidence-growth, or operator-complexity cost.
+Keep TIE-1 only if controlled comparison shows measurable benefit over a simpler canonical event-graph/state-machine baseline: more precise equivalence detection, stronger reconstruction, clearer multi-party relationship validation, or useful anomaly detection without unacceptable CPU, RAM, latency, evidence-growth, or operator-complexity cost.
 
 If it adds no measurable value, retain braid/sheet analysis as an optional explanation and visualization layer rather than a mandatory runtime gate.
