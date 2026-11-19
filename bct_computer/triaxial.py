@@ -147,16 +147,32 @@ def verify_route(
         blocked = frozenset(_coord(c, "blocked cell") for c in blocked_cells)
     except (TypeError, ValueError):
         return False
-    if route.states[0] != (source, start_parity) or route.states[-1][0] != target:
+    if type(start_parity) is not int or start_parity not in (0, 1):
         return False
-    if end_parity is not None and route.states[-1][1] != end_parity:
+    if end_parity is not None and (type(end_parity) is not int or end_parity not in (0, 1)):
         return False
-    if any(cell in blocked for cell, _ in route.states):
-        return False
-    for left, right in zip(route.states, route.states[1:]):
-        if right not in set(_neighbors(left, blocked)):
+    try:
+        for state in route.states:
+            if (not isinstance(state, tuple) or len(state) != 2
+                    or type(state[1]) is not int or state[1] not in (0, 1)
+                    or _coord(state[0], "route cell") != state[0]):
+                return False
+        if route.states[0] != (source, start_parity) or route.states[-1][0] != target:
             return False
-    return all(anchor in route.cells for anchor in route.anchors)
+        if end_parity is not None and route.states[-1][1] != end_parity:
+            return False
+        if any(cell in blocked for cell, _ in route.states):
+            return False
+        for left, right in zip(route.states, route.states[1:]):
+            if right not in set(_neighbors(left, blocked)):
+                return False
+        cells = route.cells
+        cursor = 0
+        for anchor in route.anchors:
+            cursor = cells.index(anchor, cursor) + 1
+        return True
+    except (TypeError, ValueError, IndexError):
+        return False
 
 
 def describe_route(route: RouteResult) -> dict[str, object]:
