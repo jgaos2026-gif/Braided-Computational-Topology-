@@ -165,6 +165,8 @@ class BraidWord:
         """Exact ordered trace fingerprint; event order is significant."""
         if not isinstance(events, (list, tuple)):
             raise ValueError("events must be an ordered list or tuple")
+        if any(not isinstance(event, Mapping) for event in events):
+            raise ValueError("each event must be a mapping with string keys")
         return _sha256(_canonical_json({
             "schema": "bct-eth-v1", "strands": self.strands,
             "crossings": self.exact_word_encoding(), "events": list(events),
