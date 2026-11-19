@@ -4,6 +4,16 @@
 
 This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a Windows-resident layer intended to help resource-constrained computers run workloads more predictably while improving integrity monitoring and recoverability. It does not replace Windows.
 
+## Public search and third-party information disclaimer
+
+Search engines and AI-generated search summaries (including Google AI Overviews) may display information about BCT, JGA Enterprises, its projects, or related technologies that is incomplete, outdated, inferred, or inaccurate. Search results can combine this repository with third-party material and may not reflect the current state of the code, architecture, testing, deployment, ownership, or project status.
+
+**Do not treat a search result, AI-generated summary, snippet, ranking, or third-party description as an authoritative statement by JGA Enterprises or as technical validation, certification, endorsement, funding approval, or government recognition.** AI-generated summaries can contain errors and may change without notice.
+
+For the current project description and evidence status, consult the dated documentation and source code in this repository. Where information conflicts, verify against the relevant source, commit history, release notes, and documented test results. Claims about performance, security, recovery, compatibility, or readiness should be treated as unverified unless the repository identifies the specific test method, environment, results, and limitations.
+
+This notice is informational. It does not imply that any particular search result is wrong; it explains that external search content is not controlled or maintained by this project.
+
 ## Repository contents
 
 - `braid_field_engine.py`: transactional simulation/research engine, not a Windows resource manager.
