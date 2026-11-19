@@ -32,9 +32,14 @@ class RouteResult:
 
 
 def _coord(value: Sequence[int], label: str) -> Coord:
-    if isinstance(value, (str, bytes)) or len(value) != 3:
+    if isinstance(value, (str, bytes)):
         raise ValueError(f"{label} must contain exactly three integer coordinates")
-    result = tuple(value)
+    try:
+        if len(value) != 3:
+            raise ValueError(f"{label} must contain exactly three integer coordinates")
+        result = tuple(value)
+    except TypeError as exc:
+        raise ValueError(f"{label} must be a three-item coordinate sequence") from exc
     if any(type(v) is not int or not 0 <= v <= 2 for v in result):
         raise ValueError(f"{label} coordinates must be integers in the range 0..2")
     return result  # type: ignore[return-value]
@@ -102,10 +107,7 @@ def compute_route(
         raise ValueError("end_parity must be None, 0, or 1")
     checkpoints = tuple(_coord(a, "anchor") for a in anchors)
     blocked_list = tuple(_coord(c, "blocked cell") for c in blocked_cells)
-    if len(set(blocked_list)) != len(blocked_list):
-        blocked = frozenset(blocked_list)
-    else:
-        blocked = frozenset(blocked_list)
+    blocked = frozenset(blocked_list)
     if source in blocked or target in blocked or any(a in blocked for a in checkpoints):
         raise ValueError("start, goal, and required anchors cannot be blocked")
 
@@ -185,7 +187,7 @@ def describe_route(route: RouteResult) -> dict[str, object]:
         "end": list(route.cells[-1]),
         "anchors": [list(a) for a in route.anchors],
         "states": [{"cell": list(cell), "parity": parity} for cell, parity in route.states],
-        "verified_by_route_shape": True,
+        "verification_status": "not_verified_by_this_summary_function",
         "limitations": [
             "experimental discrete routing model, not a physical topology simulation",
             "no cryptographic authority or security guarantee",
