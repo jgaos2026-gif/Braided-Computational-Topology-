@@ -1,37 +1,86 @@
 # BCT Computer Engineering Roadmap
 
+**Status:** Engineering plan. Roadmap items are not implemented merely because they are listed here.
+
 ## Product boundary
-BCT Computer is a Windows-resident layer built on top of Windows. It is not an OS replacement, kernel, hypervisor, antivirus replacement, or guarantee against all failures. First milestone: least-privilege user-mode runtime and observable proof harness.
+
+BCT Computer is a user-mode layer on top of Windows. Windows retains kernel, scheduling, physical-memory, paging, driver, and OS-security authority. Initial work must be least-privilege, observable, and reversible. No Defender disablement, kernel replacement, unrelated-process termination, or global paging manipulation.
+
+The authoritative next-generation design is [BCT Computer Next-Generation Architecture Specification](BCT_COMPUTER_NEXT_GENERATION_SPEC.md).
+
+## System architecture
+
+- **AVA:** Orchestration and operator interface. AVA requests actions; it cannot bypass authorization.
+- **SB689:** Admission gate for identity, scope, policy, and approval.
+- **SB690:** Transaction broker for staged, journaled operations.
+- **SB688:** Fail-closed containment within explicitly granted scope.
+- **SB712:** Independent witness quorum across separate failure domains.
+- **Phoenix:** Approval-gated, sectional recovery coordinator.
+- **Scouts / Watchdog:** Observe system and workload health.
+- **Sentinels:** Verify content, manifests, and evidence.
+- **Validation:** Independently test recovered components.
+- **Witness:** Attest checkpoint and event evidence using separate identity/failure domain.
+
+No component receives unrestricted authority merely because it coordinates another component.
+
+## Resource Governor
+
+1. **Observe-only:** Measure available RAM, committed memory/limit, page faults/paging, CPU, disk throughput/latency, and selected BCT-managed workload usage.
+2. **Recommend:** Explain proposed changes, expected benefit, risk, expiry, and rollback without changing workloads.
+3. **Controlled execution:** Apply bounded controls only to BCT-owned or explicitly enrolled workloads, using documented Windows interfaces such as Job Objects where appropriate.
+
+The observer must have a bounded resource budget. Never indiscriminately terminate or trim unrelated processes or manipulate Windows paging as a shortcut.
+
+## HOT / WARM / COLD Braid Scheduler
+
+- **HOT / RAM:** Active working set and bounded reconstructible cache.
+- **WARM / SSD:** Staged dependencies, indexes, intermediate data, and checkpoints.
+- **COLD / SSD or independent media:** Content-addressed objects, manifests, snapshots, and recovery history.
+
+Tier movement is transactional: identify object and dependencies, verify source, stage destination, verify destination, journal, commit, and release the old copy only when policy permits. SSD is not equivalent to RAM. Exact storage accounting includes data, replicas, metadata, and journals.
+
+## Integrity and recovery priorities
+
+- Reject path traversal, symbolic links, and Windows reparse points at protected boundaries.
+- Use race-resistant file operations where supported.
+- Add process-safe ledger append coordination, signed checkpoints, and independent witnesses.
+- Version and protect baselines; no silent re-enrollment.
+- Create snapshots as temporary generations with verified content and completion markers.
+- Restore through staged files, explicit approval, verification, and rollback/evidence preservation.
+- Treat quarantine as evidence copying, not isolation of the original.
+- Fail closed when recovery authenticity, freshness, quorum, or validation cannot be established.
+
+## Development releases
+
+| Release | Scope | Required exit evidence |
+|---|---|---|
+| V0.2 | Filesystem boundaries, ledger coordination/checkpoints, baseline versioning, transactional snapshots/restores | Adversarial unit tests plus Windows reparse-point, locking, and fault-injection tests |
+| V0.3 | Observe-only Resource Governor, then recommendation mode | Telemetry correctness, bounded overhead, no observer side effects |
+| V0.4 | Transactional HOT/WARM/COLD scheduler | Interrupted-transfer recovery, dependency correctness, hash parity, storage accounting |
+| V0.5 | Sectional containment/recovery and independent witness | Fault injection, quorum failure cases, approval and rollback tests |
+| V0.6 | Functional Control, Proof, and Braid Rooms | Authenticated IPC, permission checks, audit trail, stale-data handling, emergency stop |
+| V1.0 | Signed installer/updates and deployment hardening | Signature verification, rollback, Defender coexistence, independent security review |
+
+Observe-only telemetry may be developed alongside V0.2 to establish baselines. No workload control before its safety gates pass.
 
 ## Desktop rooms
-- Control Room: machine status, workload selection, and human approval.
-- Proof Room: timestamped tests, measurements, ledger verification, fault-injection evidence.
-- Braid Room: HOT/WARM/COLD placement, manifests, dependencies, staged transfers, checkpoints.
-These are intended as separate launchable entry points. They are not separate security domains until identities and permissions are actually isolated.
 
-## Memory plan
-1. Measure RAM availability, commit pressure, page faults, CPU, disk latency, and process working sets.
-2. Keep the supervisor and in-memory cache bounded.
-3. Keep manifests, indexes, checkpoints, and cold objects on SSD.
-4. Stage only dependencies required by the selected workload.
-5. Evict reconstructible cache entries before increasing paging pressure.
-6. Never claim SSD is equivalent to RAM or that an arbitrary model fits in 8 GB.
-7. Compare identical workloads on the same machine with and without BCT over repeated runs.
+- **Control Room:** machine/workload status, governor mode, workload budgets, approvals, emergency stop.
+- **Proof Room:** telemetry, tests, raw evidence, ledger/checkpoint status, incidents, recovery history.
+- **Braid Room:** tier placement, dependencies, transfers, transaction IDs, verification, storage accounting.
 
-## Integrity and recovery
-Enroll only explicitly selected folders. Create baseline manifests and separate snapshots. Hash in bounded chunks. Append timestamped evidence. Quarantine copies rather than deleting or modifying originals during detection. Require human approval for restore. Verify the recovery source and restored target. Preserve incident records.
+The current launchers are command-line proof-of-concept entry points, not finished interactive rooms. Rooms are not separate security domains unless identities and permissions are actually separated.
 
-## Windows integration gates
-Before privileged services or system-wide protection claims: threat model; signed binaries and verified updates; service ACL and IPC review; documented Windows APIs; Defender coexistence tests; Safe Mode, disk-full, power-loss and interrupted-update tests; independent security review.
+## Stitch Brick contract
 
-## Offline recovery
-A separate folder or partition on the same SSD is not an independent backup. Prefer disconnected or write-protected recovery media with credentials unavailable to the normal runtime.
+Every brick must define versioned interfaces, identity/authorization, resource budget, persistence ownership, timeout/cancellation, failure isolation, health reporting, audit schema, compatibility/migration, and conformance tests. A brick replacement must pass contract tests before deployment.
 
-## Acceptance criteria
-- No unapproved writes outside enrolled roots and BCT state.
-- Detection does not mutate source files.
-- Restore blocked when manifest or source hash fails.
-- Ledger tampering detected.
-- Memory use bounded and measured.
-- Installer validates repository, branch, commit, and test result.
-- Public claims linked to reproducible evidence.
+## Test and evidence program
+
+Required layers: unit/schema, adversarial, concurrency/fault injection, Windows integration, same-machine performance comparisons, long-duration stability, and independent security review before system-wide claims.
+
+Every test run records commit SHA, runtime version, OS build, Python version, hardware, workload/configuration, command, UTC timestamps, pass/fail/skip counts, raw output, and artifact digests. A test proves only what it exercises.
+
+## Claims discipline
+
+No “no freezes,” “hacker-proof,” “tamper-proof,” “zero data loss,” or system-wide protection claims without a defined threat model and specific reproducible evidence. Publish negative and inconclusive results. Documentation is not implementation evidence.
