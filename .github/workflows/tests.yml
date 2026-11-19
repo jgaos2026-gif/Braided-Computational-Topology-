@@ -1,0 +1,28 @@
+name: BCT Computer tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "research/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    name: Python ${{ matrix.python-version }} on Windows
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit and adversarial tests
+        run: python -m unittest discover -s tests -v
