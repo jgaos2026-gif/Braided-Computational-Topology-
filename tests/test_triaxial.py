@@ -41,6 +41,21 @@ class TriaxialRouterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compute_route((0, 0, 0), (2, 2, 2), start_parity=True)
 
+    def test_verifier_rejects_reversed_anchor_order(self):
+        route = compute_route((0, 0, 0), (2, 2, 2), anchors=((0, 1, 0), (2, 1, 2)))
+        altered = type(route)(route.states, ((2, 1, 2), (0, 1, 0)))
+        self.assertFalse(verify_route(altered, start=(0, 0, 0), end=(2, 2, 2)))
+
+    def test_every_seam_edge_is_reversible(self):
+        for y in range(3):
+            for z in range(3):
+                for parity in (0, 1):
+                    forward = compute_route((2, y, z), (0, 2 - y, z),
+                                            start_parity=parity, end_parity=1 - parity)
+                    backward = compute_route((0, 2 - y, z), (2, y, z),
+                                             start_parity=1 - parity, end_parity=parity)
+                    self.assertEqual(backward.states, tuple(reversed(forward.states)))
+
     def test_verifier_rejects_modified_path(self):
         route = compute_route((0, 0, 0), (2, 2, 2))
         altered = type(route)(route.states[:-1], route.anchors)
