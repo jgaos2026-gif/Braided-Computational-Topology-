@@ -84,7 +84,7 @@ No topology result directly modifies protected files or changes a certified stat
 - Artin-action expansion budget exhaustion and invalid CLI requests.
 - Surrounding policy must prevent malformed or stale output promotion.
 
-The initial local prototype suite passed 25 tests, including algebraic relations for 2–8 strands, TES/ETH separation, sheet closure, deterministic encoding, resource caps, and valid/invalid CLI behavior. These tests are not yet a Windows integration, penetration, property-based fuzzing, model-checking, or comparative performance campaign.
+The initial local prototype suite passed 27 tests, including algebraic relations for 2–8 strands, TES/ETH separation, sheet closure, deterministic encoding, resource caps, and valid/invalid CLI behavior. These tests are not yet a Windows integration, penetration, property-based fuzzing, model-checking, or comparative performance campaign.
 
 ## 6. Limitations and non-claims
 
