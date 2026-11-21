@@ -237,7 +237,7 @@ def recommendations(sample: dict[str, Any], *, reserve_ratio: float = 0.20) -> l
 class WorkloadGate:
     """In-process admission budget for AVA/BCT-owned tasks, not an OS memory limit."""
     def __init__(self, budget_bytes: int, *, reserve_bytes: int = 0):
-        if budget_bytes <= 0 or reserve_bytes < 0 or reserve_bytes >= budget_bytes:
+        if budget_bytes <= 0 or reserve_bytes < 0:
             raise ValueError("invalid workload budget")
         self.budget_bytes = int(budget_bytes)
         self.reserve_bytes = int(reserve_bytes)
