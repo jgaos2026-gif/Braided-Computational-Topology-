@@ -1,4 +1,5 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from unittest.mock import patch
 
@@ -38,6 +39,15 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertFalse(rejected["admitted"])
         self.assertEqual(gate.release("ava-job-1"), 500)
         self.assertTrue(gate.admit("ava-job-2", 400, available_bytes=900)["admitted"])
+
+    def test_workload_gate_concurrent_admission_never_exceeds_budget(self):
+        gate = WorkloadGate(500)
+        def reserve(i):
+            return gate.admit(f"job-{i}", 100, available_bytes=500)["admitted"]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(reserve, range(8)))
+        self.assertEqual(sum(outcomes), 5)
+        self.assertEqual(gate.reserved_bytes, 500)
 
     def test_workload_gate_fails_closed_without_telemetry(self):
         gate = WorkloadGate(1024)
