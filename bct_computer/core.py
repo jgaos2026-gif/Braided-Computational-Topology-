@@ -1,5 +1,6 @@
 from __future__ import annotations
-import hashlib, json, os, shutil, tempfile
+import hashlib, json, os, shutil, tempfile, stat, threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,39 @@ def atomic_write(path: Path, data: bytes) -> None:
 
 class HashChainLedger:
     def __init__(self, path: Path):
-        self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
+        self._thread_lock = threading.RLock()
+
+    @contextmanager
+    def _file_lock(self):
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self.lock_path, flags, 0o600)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("Ledger lock must be a regular file")
+            if os.name == "nt":
+                import msvcrt
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, b"\0")
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                try:
+                    yield
+                finally:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
     def _head(self) -> str:
         previous = "0" * 64
         if not self.path.exists(): return previous
@@ -41,17 +74,27 @@ class HashChainLedger:
                 if supplied != actual: raise ValueError("Ledger hash mismatch at line " + str(number))
                 previous = actual
         return previous
+
     def append(self, event: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
-        item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
-        canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        with self.path.open("a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
-        return item
+        with self._thread_lock, self._file_lock():
+            created = not self.path.exists()
+            item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
+            canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            with self.path.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
+                f.flush(); os.fsync(f.fileno())
+            if created and os.name == "posix":
+                dfd = os.open(self.path.parent, os.O_RDONLY)
+                try: os.fsync(dfd)
+                finally: os.close(dfd)
+            return item
+
     def verify(self) -> dict[str, Any]:
-        head = self._head()
-        count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
-        return {"valid": True, "records": count, "head": head}
+        with self._thread_lock, self._file_lock():
+            head = self._head()
+            count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
+            return {"valid": True, "records": count, "head": head}
 
 class IntegrityStore:
     """Explicitly enrolled directory monitor. Scans never alter source files."""
