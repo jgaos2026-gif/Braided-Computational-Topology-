@@ -86,3 +86,20 @@ The OASIS repository currently contains PowerShell storage commands and a docume
 - Encryption at rest using OS-protected key management; signed manifests and independent SB712 witness.
 - Transactional dependency-aware HOT/WARM/COLD movement and measured storage accounting.
 - End-to-end AVA task planner tests under memory pressure, link loss, process restart, and corrupted cache.
+
+
+## Install the Python bridge into AVA's environment
+
+The BCT repository is now an editable-installable Python package. From the BCT checkout, using the same Python environment that runs `ava-merged`:
+
+```powershell
+python -m pip install -e .
+python -c "from bct_computer.ava_bridge import AVAResourceBridge; print('BCT bridge import OK')"
+```
+
+```bash
+python3 -m pip install -e .
+python3 -c "from bct_computer.ava_bridge import AVAResourceBridge; print('BCT bridge import OK')"
+```
+
+The AVA integration still needs to instantiate and call the bridge inside AVA's runtime. Installing the package alone does not wire it into the orchestrator or memory path.
