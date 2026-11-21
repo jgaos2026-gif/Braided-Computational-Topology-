@@ -15,6 +15,7 @@ if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse origin/main)) 
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 $venv=Join-Path $InstallRoot '.venv'; if (-not (Test-Path $venv)) { & py -3 -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' } }
 $python=Join-Path $venv 'Scripts\python.exe'; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
+$roomsSource=Join-Path $repo 'rooms'; if (-not (Test-Path (Join-Path $roomsSource 'index.html'))) { throw 'Three-room dashboard source is missing.' }; Copy-Item $roomsSource $InstallRoot -Recurse -Force
 if (-not $SkipTests) { Push-Location $repo; try { & $python -m unittest discover -s tests -v; if ($LASTEXITCODE -ne 0) { throw 'Tests failed; launch setup stopped.' } } finally { Pop-Location } }
 [Environment]::SetEnvironmentVariable('BCT_STATE',(Join-Path $InstallRoot 'state'),'User'); [Environment]::SetEnvironmentVariable('BCT_ROOT',$InstallRoot,'User'); [Environment]::SetEnvironmentVariable('BCT_MEMORY_ROOT',(Join-Path $InstallRoot 'memory-braid'),'User')
 $roomsLauncher=Join-Path $InstallRoot 'Start-BCTRooms.ps1'
@@ -23,7 +24,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $MyInvocation.MyCommand.Path
 $env:BCT_STATE=Join-Path $root 'state'
 $env:BCT_MEMORY_ROOT=Join-Path $root 'memory-braid'
-$python=Join-Path $root '.venv\\Scripts\\python.exe'
+$python=Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { throw 'BCT Python environment is missing. Rerun Install-BCTComputer.ps1.' }
 $server=Start-Process -FilePath $python -ArgumentList @('-m','bct_computer.rooms_server','--host','127.0.0.1','--port','8765') -WorkingDirectory $root -PassThru
 Start-Sleep -Seconds 2
