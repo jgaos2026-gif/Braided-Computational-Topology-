@@ -26,6 +26,14 @@ class TestMemoryPipeline(unittest.TestCase):
             p=MemoryBraidPipeline(Path(d),max_age_seconds=10)
             old={"source_id":"s","source_type":"record","captured_at":"2000-01-01T00:00:00+00:00","authority_id":"a","policy_id":"p"}
             r=p.admit(memory_id="m",payload={"x":1},provenance=old); self.assertEqual(r["failed_gate"],"validate")
+    def test_identical_payloads_with_distinct_ids_keep_distinct_cold_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            one=p.admit(memory_id="one",payload={"same":True},provenance=prov())
+            two=p.admit(memory_id="two",payload={"same":True},provenance=prov())
+            self.assertTrue(p.retrieve_cold("one",one["sha256"],provenance=prov())["admitted"])
+            self.assertTrue(p.retrieve_cold("two",two["sha256"],provenance=prov())["admitted"])
+
     def test_cold_retrieval_reenters_all_gates(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d)); first=p.admit(memory_id="m",payload={"x":1},provenance=prov())
