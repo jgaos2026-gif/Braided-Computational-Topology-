@@ -112,9 +112,29 @@ class IntegrityStore:
         return current
     def build_manifest(self):
         return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
-    def enroll(self):
-        m = self.build_manifest(); data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(self.manifest_path, data)
-        self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
+    def enroll(self, *, approved: bool = False, reason: str = ""):
+        m = self.build_manifest()
+        data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8")
+        if self.manifest_path.exists():
+            if not approved or not reason.strip():
+                raise PermissionError("Replacing an enrolled baseline requires explicit approval and a non-empty reason")
+            previous = self.manifest_path.read_bytes()
+            history = self.state / "baseline-history"
+            history.mkdir(parents=True, exist_ok=True)
+            previous_name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + hashlib.sha256(previous).hexdigest()[:12] + ".json"
+            atomic_write(history / previous_name, previous)
+            atomic_write(self.manifest_path, data)
+            self.ledger.append("BASELINE_REPLACED", {
+                "previous_manifest_sha256": hashlib.sha256(previous).hexdigest(),
+                "new_manifest_sha256": hashlib.sha256(data).hexdigest(),
+                "history_file": previous_name,
+                "reason": reason.strip(),
+                "files": len(m["files"]),
+            })
+        else:
+            atomic_write(self.manifest_path, data)
+            self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()})
+        return m
     def scan(self):
         if not self.manifest_path.is_file(): raise FileNotFoundError("Run enroll() before scan()")
         expected = json.loads(self.manifest_path.read_text(encoding="utf-8"))["files"]
