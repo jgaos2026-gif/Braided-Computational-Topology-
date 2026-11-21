@@ -96,7 +96,7 @@ def decapsulate(encapsulation: dict[str, str], private_bundle: dict[str, str]) -
 def _derive_aead_key(shared_secret: bytes, salt: bytes, aad: bytes) -> bytes:
     if len(shared_secret) != 32 or len(salt) != 32:
         raise ValueError("unexpected ML-KEM shared-secret or HKDF salt length")
-    info = b"JGA-BCT-MLKEM768-AES256GCM-v1\\0" + aad
+    info = b"JGA-BCT-MLKEM768-AES256GCM-v1\0" + aad
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info).derive(shared_secret)
 
 
