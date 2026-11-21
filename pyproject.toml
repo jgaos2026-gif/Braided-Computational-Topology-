@@ -7,7 +7,9 @@ name = "jga-bct-computer"
 version = "0.1.0"
 description = "JGA BCT Computer cross-platform resource and integrity reference runtime"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+  "cryptography>=47.0.0,<52",
+]
 
 [tool.setuptools]
 packages = ["bct_computer"]
