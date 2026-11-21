@@ -67,7 +67,7 @@ class MemoryBraidPipeline:
             result.update({"state":"QUARANTINED","failed_gate":failed["gate"],"reason":failed["reason"],
                            "quarantine_path":str(target)})
             return result
-        cold_path=self.cold/(digest+".json")
+        cold_path=self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")
         if not cold_path.exists(): _atomic_write(cold_path,canonical_bytes(envelope))
         self.hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
                              "dependencies":dependencies,"pocket_id":pocket_id}
@@ -98,7 +98,7 @@ class MemoryBraidPipeline:
         return self._gate("validate",passed,reason,hashlib.sha256(canonical_bytes(payload)).hexdigest())
 
     def retrieve_cold(self,memory_id:str,digest:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
-        envelope=json.loads((self.cold/(digest+".json")).read_text(encoding="utf-8"))
+        envelope=json.loads((self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")).read_text(encoding="utf-8"))
         if envelope.get("memory_id")!=memory_id or envelope.get("sha256")!=digest:
             raise AdmissionRejected("verify","cold identity mismatch")
         return self.admit(memory_id=memory_id,payload=envelope["payload"],provenance=provenance,
