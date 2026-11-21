@@ -64,6 +64,10 @@ class MemoryBraid:
         The HMAC verifier key is symmetric, so production use still needs separate
         signer/verifier custody or an asymmetric-signature implementation.
         """
+        if not isinstance(key,str) or not key or len(key.encode("utf-8"))>1024:
+            raise ValueError("key must be non-empty and <=1024 UTF-8 bytes")
+        if not isinstance(provenance,dict) or not isinstance(provenance.get("source"),str) or not provenance["source"].strip():
+            raise ValueError("provenance.source is required")
         if not isinstance(manifest,dict) or manifest.get("key")!=key:
             raise ValueError("externally supplied manifest identity does not match key")
         raw=_canonical(value)
