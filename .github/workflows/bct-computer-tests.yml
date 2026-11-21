@@ -1,4 +1,4 @@
-name: BCT Computer tests
+name: BCT Computer cross-platform tests
 on:
   push:
     branches: [main]
@@ -21,5 +21,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Compile runtime and tests
         run: python -m compileall -q bct_computer tests
-      - name: Run unit tests
+      - name: Run unit and adversarial regression tests
         run: python -m unittest discover -s tests -v
+      - name: Run isolated BCT memory corruption proof
+        run: python -m bct_computer.rooms_api --fault-demo
+      - name: Validate frontend JavaScript and Vercel configuration
+        shell: bash
+        run: |
+          node --check web/app.js
+          python -c "import json; json.load(open('vercel.json', encoding='utf-8'))"
