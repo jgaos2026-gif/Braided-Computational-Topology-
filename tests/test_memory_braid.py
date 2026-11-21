@@ -21,6 +21,16 @@ class MemoryBraidTests(unittest.TestCase):
   p=self.store.pockets/pid/"manifest.json"; e=json.loads(p.read_text()); e["manifest"]["provenance"]["source"]="attacker"; p.write_text(json.dumps(e))
   with self.assertRaises(GateRejected) as caught: self.store.admit_hot("fact",pocket_id=pid)
   self.assertFalse(caught.exception.results[0]["passed"]); self.assertEqual(self.store.status()["hot"]["items"],0)
+ def test_malformed_manifest_fails_closed(self):
+  self.store.put_cold("bad-manifest",{"x":1},provenance={"source":"test"}); pid=self.store.stage("bad-manifest")
+  (self.store.pockets/pid/"manifest.json").write_text("[]")
+  with self.assertRaises(GateRejected): self.store.admit_hot("bad-manifest",pocket_id=pid)
+  self.assertEqual(self.store.status()["hot"]["items"],0); self.assertEqual(self.store.status()["quarantined_pockets"],1)
+ def test_missing_candidate_is_quarantined(self):
+  self.store.put_cold("missing",{"x":2},provenance={"source":"test"}); pid=self.store.stage("missing")
+  (self.store.pockets/pid/"candidate.json").unlink()
+  with self.assertRaises(GateRejected): self.store.admit_hot("missing",pocket_id=pid)
+  self.assertEqual(self.store.status()["hot"]["items"],0); self.assertEqual(self.store.status()["quarantined_pockets"],1)
  def test_hot_budget_denies_oversized_object(self):
   self.store.put_cold("large",{"payload":"x"*500},provenance={"source":"test"})
   with self.assertRaises(GateRejected): self.store.admit_hot("large")
