@@ -1,0 +1,61 @@
+import unittest
+
+from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, sample_system
+
+
+class TestResourceGovernor(unittest.TestCase):
+    def test_sample_is_read_only_and_well_formed(self):
+        sample = sample_system()
+        self.assertEqual(sample["schema"], 1)
+        self.assertIn(sample["platform"]["system"], ("Windows", "Linux"))
+        self.assertEqual(sample["observer"]["mode"], "read-only")
+        self.assertFalse(sample["observer"]["external_process_control"])
+        self.assertIn("available_bytes", sample["memory"])
+
+    def test_critical_memory_recommendation(self):
+        sample = {"memory": {"available_ratio": 0.04, "committed_bytes": None, "commit_limit_bytes": None}}
+        items = recommendations(sample)
+        self.assertEqual(items[0]["level"], "critical")
+        self.assertEqual(items[0]["code"], "LOW_AVAILABLE_MEMORY")
+
+    def test_commit_pressure_recommendation(self):
+        sample = {"memory": {"available_ratio": 0.5, "committed_bytes": 95, "commit_limit_bytes": 100}}
+        items = recommendations(sample)
+        self.assertIn("COMMIT_LIMIT_NEAR", {x["code"] for x in items})
+
+    def test_unknown_telemetry_does_not_claim_normal(self):
+        items = recommendations({"memory": {}})
+        self.assertEqual(items[0]["code"], "MEMORY_TELEMETRY_UNAVAILABLE")
+
+    def test_workload_gate_enforces_budget_and_release(self):
+        gate = WorkloadGate(1000, reserve_bytes=100)
+        accepted = gate.admit("ava-job-1", 500, available_bytes=900)
+        self.assertTrue(accepted["admitted"])
+        rejected = gate.admit("ava-job-2", 400, available_bytes=900)
+        self.assertFalse(rejected["admitted"])
+        self.assertEqual(gate.release("ava-job-1"), 500)
+        self.assertTrue(gate.admit("ava-job-2", 400, available_bytes=900)["admitted"])
+
+    def test_workload_gate_fails_closed_without_telemetry(self):
+        gate = WorkloadGate(1024)
+        self.assertFalse(gate.admit("job", 100, available_bytes=None)["admitted"])
+
+    def test_bounded_cache_evicts_oldest_and_stays_bounded(self):
+        cache = BoundedCache(max_bytes=10, max_items=2)
+        cache.put("a", "A", 4)
+        cache.put("b", "B", 4)
+        evicted = cache.put("c", "C", 4)
+        self.assertEqual(evicted, ["a"])
+        self.assertIsNone(cache.get("a"))
+        self.assertEqual(cache.get("b"), "B")
+        self.assertLessEqual(cache.bytes, 10)
+        self.assertLessEqual(len(cache._items), 2)
+
+    def test_oversized_cache_entry_is_not_retained(self):
+        cache = BoundedCache(max_bytes=4)
+        self.assertEqual(cache.put("large", object(), 5), ["large"])
+        self.assertEqual(cache.bytes, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
