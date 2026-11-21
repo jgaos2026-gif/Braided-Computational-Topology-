@@ -16,6 +16,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+_CPU_LOCK = threading.Lock()
+_LAST_CPU: dict[str, tuple[int, int]] = {}
+
+
+def _busy_percent(name: str, idle: int, total: int) -> float | None:
+    with _CPU_LOCK:
+        previous = _LAST_CPU.get(name)
+        _LAST_CPU[name] = (idle, total)
+    if previous is None:
+        return None
+    idle_delta, total_delta = idle - previous[0], total - previous[1]
+    if total_delta <= 0:
+        return None
+    return round(max(0.0, min(100.0, 100.0 * (total_delta - idle_delta) / total_delta)), 2)
+
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -35,12 +50,24 @@ def _linux_memory() -> dict[str, int | None]:
     available = values.get("MemAvailable", values.get("MemFree"))
     commit_limit = values.get("CommitLimit")
     committed = values.get("Committed_AS")
+    vm = {}
+    try:
+        for line in Path("/proc/vmstat").read_text(encoding="ascii").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in ("pgfault", "pgmajfault", "pswpin", "pswpout"):
+                vm[parts[0]] = int(parts[1])
+    except (OSError, ValueError):
+        pass
     return {
         "total_bytes": total,
         "available_bytes": available,
         "used_bytes": max(0, total - available) if total is not None and available is not None else None,
         "commit_limit_bytes": commit_limit,
         "committed_bytes": committed,
+        "page_faults": vm.get("pgfault"),
+        "major_page_faults": vm.get("pgmajfault"),
+        "swap_in_pages": vm.get("pswpin"),
+        "swap_out_pages": vm.get("pswpout"),
     }
 
 
@@ -58,13 +85,49 @@ def _windows_memory() -> dict[str, int | None]:
     if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
         raise OSError("GlobalMemoryStatusEx failed")
     committed = status.ullTotalPageFile - status.ullAvailPageFile
+    page_faults = None
+    class PERFORMANCE_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("cb", ctypes.c_ulong), ("CommitTotal", ctypes.c_size_t),
+            ("CommitLimit", ctypes.c_size_t), ("CommitPeak", ctypes.c_size_t),
+            ("PhysicalTotal", ctypes.c_size_t), ("PhysicalAvailable", ctypes.c_size_t),
+            ("SystemCache", ctypes.c_size_t), ("KernelTotal", ctypes.c_size_t),
+            ("KernelPaged", ctypes.c_size_t), ("KernelNonpaged", ctypes.c_size_t),
+            ("PageSize", ctypes.c_size_t), ("HandleCount", ctypes.c_ulong),
+            ("ProcessCount", ctypes.c_ulong), ("ThreadCount", ctypes.c_ulong),
+            ("PageFaultCount", ctypes.c_ulong),
+        ]
+    perf = PERFORMANCE_INFORMATION()
+    perf.cb = ctypes.sizeof(perf)
+    try:
+        if ctypes.windll.psapi.GetPerformanceInfo(ctypes.byref(perf), perf.cb):
+            page_faults = int(perf.PageFaultCount)
+    except (AttributeError, OSError):
+        pass
     return {
         "total_bytes": int(status.ullTotalPhys),
         "available_bytes": int(status.ullAvailPhys),
         "used_bytes": int(status.ullTotalPhys - status.ullAvailPhys),
         "commit_limit_bytes": int(status.ullTotalPageFile),
         "committed_bytes": int(committed),
+        "page_faults": page_faults,
+        "major_page_faults": None,
+        "swap_in_pages": None,
+        "swap_out_pages": None,
     }
+
+
+def _windows_cpu() -> dict[str, Any]:
+    class FILETIME(ctypes.Structure):
+        _fields_ = [("low", ctypes.c_ulong), ("high", ctypes.c_ulong)]
+    idle, kernel, user = FILETIME(), FILETIME(), FILETIME()
+    if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+        return {"busy_percent": None, "source": "GetSystemTimes unavailable"}
+    idle_value = (idle.high << 32) | idle.low
+    kernel_value = (kernel.high << 32) | kernel.low
+    user_value = (user.high << 32) | user.low
+    total_value = kernel_value + user_value
+    return {"busy_percent": _busy_percent("Windows", idle_value, total_value), "source": "GetSystemTimes"}
 
 
 def _linux_cpu() -> dict[str, Any]:
@@ -73,9 +136,9 @@ def _linux_cpu() -> dict[str, Any]:
         nums = [int(x) for x in first[1:]]
         total = sum(nums)
         idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
-        return {"load_average_1m_5m_15m": list(os.getloadavg()), "busy_ticks": total - idle, "total_ticks": total}
+        return {"load_average_1m_5m_15m": list(os.getloadavg()), "busy_ticks": total - idle, "total_ticks": total, "busy_percent": _busy_percent("Linux", idle, total)}
     except (OSError, ValueError, IndexError):
-        return {"load_average_1m_5m_15m": None, "busy_ticks": None, "total_ticks": None}
+        return {"load_average_1m_5m_15m": None, "busy_ticks": None, "total_ticks": None, "busy_percent": None}
 
 
 def _linux_disk() -> dict[str, Any]:
@@ -101,7 +164,7 @@ def sample_system() -> dict[str, Any]:
     system = platform.system()
     if system == "Windows":
         memory = _windows_memory()
-        cpu = {"load_average_1m_5m_15m": None, "note": "Windows CPU delta sampler is not yet enabled"}
+        cpu = _windows_cpu()
         disk = {"note": "Windows disk latency counters are not yet enabled"}
     elif system == "Linux":
         memory, cpu, disk = _linux_memory(), _linux_cpu(), _linux_disk()
