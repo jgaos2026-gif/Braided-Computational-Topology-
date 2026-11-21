@@ -108,11 +108,14 @@ class AVAResourceBridge:
         critical = any(x["level"] == "critical" for x in items)
         warning = any(x["level"] == "warning" for x in items)
         evicted = self.cache.clear() if critical else []
+        braid_evicted = self.state_store.hot.clear() if critical and self.state_store is not None else []
         return {
             "sample": sample,
             "recommendations": items,
             "optional_work_allowed": not (critical or warning),
             "cache_released": critical,
             "cache_evicted_keys": evicted,
-            "note": "Only this bridge's reconstructible cache is released; no other process or OS memory is modified.",
+            "braid_hot_cache_released": bool(braid_evicted),
+            "braid_hot_evicted_keys": braid_evicted,
+            "note": "Only reconstructible caches owned by this AVA bridge are released; COLD state and unrelated processes are untouched.",
         }
