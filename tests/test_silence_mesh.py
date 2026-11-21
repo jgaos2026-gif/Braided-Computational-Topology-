@@ -67,6 +67,15 @@ class SilenceMeshTests(unittest.TestCase):
         self.assertNotEqual(mesh.membranes[("n0_0", "n0_1")].key,
                             mesh.membranes[("n0_1", "n0_0")].key)
 
+    def test_corrupted_membrane_key_blocks_authenticated_messages(self):
+        mesh = SilenceMesh.grid(1, 2)
+        membrane = mesh.membranes[("n0_0", "n0_1")]
+        membrane.key = b"corrupted-verifier-key"
+        mesh.send("n0_0", "n0_1", {"command": "must-not-arrive"})
+        self.assertEqual(mesh.nodes["n0_1"].inbox, [])
+        self.assertEqual(mesh.ledger.of_kind("DROP")[-1]["data"]["reason"], "mac")
+        self.assertTrue(mesh.ledger.verify())
+
     def test_bad_membrane_key_blocks_liquid_transfer(self):
         mesh = SilenceMesh.grid(1, 2)
         mesh.nodes["n0_0"].level = 80
