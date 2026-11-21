@@ -73,3 +73,14 @@ The bootstrap creates an isolated environment, runs tests, and creates starter d
 This is an engineering reference implementation, not a certified security product. The tests cover only the behavior represented in the test suite. No claim of “no freezes,” “no hackers,” or zero data loss is made. Those outcomes require threat modeling, Windows integration, adversarial testing, independent review, and measured baseline comparisons.
 
 See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the integrated architecture. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
+
+
+## AVA Resource Governor (cross-platform prototype)
+
+The feature branch adds a first observe/admission layer for Windows and Linux:
+- `python -m bct_computer.cli governor sample` for a read-only host sample.
+- `python -m bct_computer.cli governor recommend` for pressure recommendations.
+- `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.
+- `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
+
+This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements.
