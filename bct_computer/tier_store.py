@@ -23,6 +23,9 @@ class TierIntegrityError(RuntimeError):
     pass
 
 
+MAX_OBJECT_BYTES = 64 * 1024 * 1024
+
+
 def _canonical(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
@@ -96,7 +99,10 @@ class BraidStore:
 
     def _decode(self, compressed: bytes, digest: str) -> tuple[bytes, Any]:
         try:
-            raw = zlib.decompress(compressed)
+            decoder = zlib.decompressobj()
+            raw = decoder.decompress(compressed, MAX_OBJECT_BYTES + 1)
+            if len(raw) > MAX_OBJECT_BYTES or decoder.unconsumed_tail or not decoder.eof or decoder.unused_data:
+                raise TierIntegrityError("compressed object exceeds limit or has trailing data")
         except zlib.error as exc:
             raise TierIntegrityError("compressed object cannot be decoded") from exc
         actual = hashlib.sha256(raw).hexdigest()
@@ -135,6 +141,8 @@ class BraidStore:
         if not isinstance(key, str) or not key or len(key.encode("utf-8")) > 1024:
             raise ValueError("key must be a non-empty UTF-8 string no longer than 1024 bytes")
         raw = _canonical(value)
+        if len(raw) > MAX_OBJECT_BYTES:
+            raise ValueError(f"object exceeds {MAX_OBJECT_BYTES} byte limit")
         digest = hashlib.sha256(raw).hexdigest()
         compressed = zlib.compress(raw, self.compression_level)
         target = self._blob_path(digest)
