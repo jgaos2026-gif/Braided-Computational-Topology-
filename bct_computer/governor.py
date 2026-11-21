@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import time
+import threading
 from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -151,31 +152,36 @@ class WorkloadGate:
         self.budget_bytes = int(budget_bytes)
         self.reserve_bytes = int(reserve_bytes)
         self._active: dict[str, int] = {}
+        self._lock = threading.RLock()
 
     @property
     def reserved_bytes(self) -> int:
-        return sum(self._active.values())
+        with self._lock:
+            return sum(self._active.values())
 
     def admit(self, task_id: str, requested_bytes: int, available_bytes: int | None) -> dict[str, Any]:
         if not task_id or requested_bytes <= 0:
             raise ValueError("task_id and positive requested_bytes are required")
-        if task_id in self._active:
-            raise ValueError("task already admitted")
         if available_bytes is None:
             return {"admitted": False, "reason": "telemetry_unavailable", "task_id": task_id}
-        host_cap = min(self.budget_bytes, max(0, int(available_bytes) - self.reserve_bytes))
-        # Conservative reservation: count admitted estimates until AVA calls release(),
-        # even if the OS has not yet reflected a task's allocation in available RAM.
-        if self.reserved_bytes + requested_bytes > host_cap:
-            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "effective_cap_bytes": host_cap}
-        self._active[task_id] = int(requested_bytes)
-        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "effective_cap_bytes": host_cap}
+        with self._lock:
+            if task_id in self._active:
+                raise ValueError("task already admitted")
+            reserved = sum(self._active.values())
+            host_cap = min(self.budget_bytes, max(0, int(available_bytes) - self.reserve_bytes))
+            # Conservative reservation: count admitted estimates until AVA calls release(),
+            # even if the OS has not yet reflected a task's allocation in available RAM.
+            if reserved + requested_bytes > host_cap:
+                return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": reserved, "requested_bytes": requested_bytes, "effective_cap_bytes": host_cap}
+            self._active[task_id] = int(requested_bytes)
+            return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": reserved + requested_bytes, "effective_cap_bytes": host_cap}
 
     def release(self, task_id: str) -> int:
-        try:
-            return self._active.pop(task_id)
-        except KeyError as exc:
-            raise KeyError("task is not admitted: " + task_id) from exc
+        with self._lock:
+            try:
+                return self._active.pop(task_id)
+            except KeyError as exc:
+                raise KeyError("task is not admitted: " + task_id) from exc
 
 
 class BoundedCache:
@@ -186,33 +192,37 @@ class BoundedCache:
         self.max_bytes, self.max_items = int(max_bytes), int(max_items)
         self._items: OrderedDict[str, tuple[Any, int]] = OrderedDict()
         self.bytes = 0
+        self._lock = threading.RLock()
 
     def get(self, key: str) -> Any | None:
-        item = self._items.get(key)
-        if item is None:
-            return None
-        self._items.move_to_end(key)
-        return item[0]
+        with self._lock:
+            item = self._items.get(key)
+            if item is None:
+                return None
+            self._items.move_to_end(key)
+            return item[0]
 
     def put(self, key: str, value: Any, size_bytes: int) -> list[str]:
         if not key or size_bytes < 0:
             raise ValueError("invalid cache entry")
-        if size_bytes > self.max_bytes:
-            return [key]
-        old = self._items.pop(key, None)
-        if old:
-            self.bytes -= old[1]
-        evicted: list[str] = []
-        while self._items and (self.bytes + size_bytes > self.max_bytes or len(self._items) >= self.max_items):
-            victim, (_, nbytes) = self._items.popitem(last=False)
-            self.bytes -= nbytes
-            evicted.append(victim)
-        self._items[key] = (value, int(size_bytes))
-        self.bytes += int(size_bytes)
-        return evicted
+        with self._lock:
+            if size_bytes > self.max_bytes:
+                return [key]
+            old = self._items.pop(key, None)
+            if old:
+                self.bytes -= old[1]
+            evicted: list[str] = []
+            while self._items and (self.bytes + size_bytes > self.max_bytes or len(self._items) >= self.max_items):
+                victim, (_, nbytes) = self._items.popitem(last=False)
+                self.bytes -= nbytes
+                evicted.append(victim)
+            self._items[key] = (value, int(size_bytes))
+            self.bytes += int(size_bytes)
+            return evicted
 
     def clear(self) -> list[str]:
-        released = list(self._items.keys())
-        self._items.clear()
-        self.bytes = 0
-        return released
+        with self._lock:
+            released = list(self._items.keys())
+            self._items.clear()
+            self.bytes = 0
+            return released
