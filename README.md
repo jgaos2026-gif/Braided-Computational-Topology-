@@ -77,14 +77,14 @@ See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATIO
 
 ## AVA Resource Governor (cross-platform prototype)
 
-The feature branch adds a first observe/admission layer for Windows and Linux:
+The main branch includes a first observe/admission layer for Windows and Linux:
 - `python -m bct_computer.cli governor sample` for a read-only host sample.
 - `python -m bct_computer.cli governor recommend` for pressure recommendations.
 - `python -m bct_computer.cli governor profile` for conservative host-sized AVA budgets.
-- `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.
+- `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.\n- `python -m bct_computer.cli watchdog --interval 5 --scans 12` for AVA Watchdog / Phoenix Patrol, including Braid verification and bounded event logging.\n- `bct_computer.ironlink3.IronLink3` for allowlisted, authenticated in-process AVA control messages.
 - `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
 
-This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements. See [AVA/OASIS Resource Bridge Integration](docs/AVA_OASIS_RESOURCE_BRIDGE.md) and the [Navy-relevant Edge Computing Profile](docs/NAVY_EDGE_COMPUTE_PROFILE.md) for the integration contract and deployment acceptance gates.
+This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements. See [Watchdog / IronLink 3](docs/WATCHDOG_IRONLINK3.md) for command-boundary and recovery limits. See [AVA/OASIS Resource Bridge Integration](docs/AVA_OASIS_RESOURCE_BRIDGE.md) and the [Navy-relevant Edge Computing Profile](docs/NAVY_EDGE_COMPUTE_PROFILE.md) for the integration contract and deployment acceptance gates.
 
 
 ### User-scoped install (feature branch)
