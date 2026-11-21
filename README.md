@@ -49,6 +49,26 @@ This is a data-placement architecture. SSD is not equivalent to RAM, and the des
 - A second folder or partition on the same SSD is not an independent backup.
 - Human approval is required before restoring protected files.
 
+## Silence Mesh and Liquid Nodes
+
+The BCT reference runtime now includes a hardened single-process Silence Mesh and
+Liquid Node engine in `bct_computer.silence_mesh`. It provides directed authenticated
+membranes, freshness and replay checks, silent rejection, edge-scoped quarantine,
+quarantine-aware routing, bounded load-flow simulation, isolation/evacuation, and a
+hash-chained ledger with optional JSONL persistence.
+
+Run its focused adversarial suite:
+
+```powershell
+py -3 -m unittest discover -s tests -p "test_silence_mesh.py" -v
+```
+
+The dedicated GitHub Actions matrix runs the suite three consecutive times on Windows
+and Ubuntu with Python 3.11 and 3.12. This is a single-process reference engine, not a
+kernel firewall, distributed transport, OS memory migration system, or independent
+quorum. See [Silence Mesh and Liquid Nodes](docs/SILENCE_MESH_LIQUID_NODES.md) for
+security behavior, usage, test scope, and limitations.
+
 ## Quick start
 
 Python 3.10+ is recommended. Core integrity functions use the standard library.
