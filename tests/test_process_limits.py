@@ -36,6 +36,16 @@ class TestLimitValidation(unittest.TestCase):
             with self.assertRaises(ProcessLimitError):
                 create_process_scope(memory_max_bytes=1024 * 1024)
 
+    def test_linux_default_memory_high_is_eighty_percent(self):
+        with patch("bct_computer.process_limits.os.name", "posix"), patch(
+            "bct_computer.process_limits.sys.platform", "linux"
+        ), patch("bct_computer.process_limits.LinuxCgroupV2Scope") as scope:
+            create_process_scope(
+                memory_max_bytes=1000,
+                delegated_cgroup_root=Path("/delegated"),
+            )
+        self.assertEqual(scope.call_args.kwargs["memory_high_bytes"], 800)
+
     def test_unsupported_platform_fails_closed(self):
         with patch("bct_computer.process_limits.os.name", "posix"), patch(
             "bct_computer.process_limits.sys.platform", "darwin"
