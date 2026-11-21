@@ -76,6 +76,24 @@ try {
     Copy-Item (Join-Path $repo 'docs') (Join-Path $stage 'docs') -Recurse
     Set-Content -LiteralPath (Join-Path $stage 'candidate-commit.txt') -Value $localHead -Encoding ascii
 
+    # Exercise the copied install tree, not just the source checkout.
+    $env:BCT_ROOT = $stage
+    $env:BCT_STATE = Join-Path $stage 'state'
+    Push-Location $app
+    try {
+        foreach ($command in @('status', 'proof', 'braid')) {
+            Write-Host "=== INSTALLED CLI SMOKE: $command ===" -ForegroundColor Cyan
+            Invoke-Checked $python (@('-m','bct_computer.cli', $command)) "Installed CLI smoke test failed: $command"
+        }
+        Invoke-Checked $python @('-m','bct_computer.cli','governor','sample') 'Installed governor sample failed.'
+        Invoke-Checked $python @('-m','bct_computer.cli','governor','profile') 'Installed governor profile failed.'
+    }
+    finally {
+        Pop-Location
+        Remove-Item Env:BCT_ROOT -ErrorAction SilentlyContinue
+        Remove-Item Env:BCT_STATE -ErrorAction SilentlyContinue
+    }
+
     $launcher = Join-Path $stage 'bct-candidate.cmd'
     $launcherText = @'
 @echo off
