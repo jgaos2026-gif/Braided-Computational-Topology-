@@ -62,7 +62,7 @@ class AVAWatchdog:
                 item["level"] in ("warning", "critical")
                 for item in pressure["recommendations"]
             ) else "OK"
-            if self.bridge.state_store and self._scans % self.verify_every == 0:
+            if self.bridge.state_store and (self._scans == 1 or self._scans % self.verify_every == 0):
                 result["braid_verification"] = self.bridge.state_store.verify()
         except (TierIntegrityError, OSError, ValueError) as exc:
             self.safe_mode = True
