@@ -10,8 +10,20 @@ class MemoryBraidError(RuntimeError): pass
 class GateRejected(MemoryBraidError):
     def __init__(self,message,results): super().__init__(message); self.results=results
 
-def _canonical(value):
+def canonical_json_bytes(value):
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf-8")
+
+def _canonical(value):
+    return canonical_json_bytes(value)
+
+def prepare_manifest(key,value,provenance):
+    if not isinstance(key,str) or not key or len(key.encode("utf-8"))>1024:
+        raise ValueError("key must be non-empty and <=1024 UTF-8 bytes")
+    if not isinstance(provenance,dict) or not isinstance(provenance.get("source"),str) or not provenance["source"].strip():
+        raise ValueError("provenance.source is required")
+    raw=_canonical(value)
+    return {"schema_version":"1","key":key,"sha256":hashlib.sha256(raw).hexdigest(),
+            "raw_bytes":len(raw),"provenance":provenance,"created_at":utc_now()}
 
 def _atomic_write(path,data):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -30,14 +42,14 @@ def _atomic_write(path,data):
 
 class MemoryBraid:
     """Explicit AVA-owned memory pipeline; no candidate reaches RAM before all gates pass."""
-    def __init__(self,root:Path,*,signing_key:bytes,hot_max_bytes=32*1024*1024,max_object_bytes=64*1024*1024,ledger_path:Path|None=None):
-        if not isinstance(signing_key,bytes) or len(signing_key)<32: raise ValueError("signing_key must be >=32 bytes and kept outside the state directory")
+    def __init__(self,root:Path,*,verification_key:bytes,hot_max_bytes=32*1024*1024,max_object_bytes=64*1024*1024,ledger_path:Path|None=None):
+        if not isinstance(verification_key,bytes) or len(verification_key)<32: raise ValueError("verification_key must be >=32 bytes and kept outside the state directory")
         if hot_max_bytes<1 or max_object_bytes<1: raise ValueError("memory limits must be positive")
         self.root=Path(root).expanduser().resolve(); self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         if os.name=="posix" and stat.S_IMODE(self.root.stat().st_mode)&0o077: raise PermissionError("memory root must be mode 0700")
         self.cold=self.root/"cold"; self.manifests=self.cold/"manifests"; self.pockets=self.root/"warm"/"verification-pockets"; self.quarantine=self.root/"quarantine"
         for p in (self.cold,self.manifests,self.pockets,self.quarantine): p.mkdir(parents=True,exist_ok=True,mode=0o700)
-        self._key=signing_key; self.hot_max_bytes=int(hot_max_bytes); self.max_object_bytes=int(max_object_bytes)
+        self._verification_key=verification_key; self.hot_max_bytes=int(hot_max_bytes); self.max_object_bytes=int(max_object_bytes)
         self._hot=OrderedDict(); self._hot_bytes=0; self._lock=threading.RLock()
         self.ledger=HashChainLedger(ledger_path or self.root/"no-trust-ledger.jsonl")
     def _manifest_path(self,key): return self.manifests/(hashlib.sha256(key.encode()).hexdigest()+".json")
@@ -45,22 +57,39 @@ class MemoryBraid:
         e=json.loads(self._manifest_path(key).read_text(encoding="utf-8"))
         if not isinstance(e,dict) or not isinstance(e.get("manifest"),dict) or e["manifest"].get("key")!=key: raise MemoryBraidError("manifest identity or envelope invalid")
         return e
-    def put_cold(self,key,value,*,provenance):
-        if not isinstance(key,str) or not key or len(key.encode())>1024: raise ValueError("key must be non-empty and <=1024 UTF-8 bytes")
-        if not isinstance(provenance,dict) or not isinstance(provenance.get("source"),str) or not provenance["source"].strip(): raise ValueError("provenance.source is required")
+    def put_cold(self,key,value,*,provenance,manifest,certificate):
+        """Persist only a candidate carrying an externally prepared manifest certificate.
+
+        This store verifies the certificate; it never signs its own candidate.
+        The HMAC verifier key is symmetric, so production use still needs separate
+        signer/verifier custody or an asymmetric-signature implementation.
+        """
+        if not isinstance(manifest,dict) or manifest.get("key")!=key:
+            raise ValueError("externally supplied manifest identity does not match key")
         raw=_canonical(value)
-        if len(raw)>self.max_object_bytes: raise ValueError("object exceeds configured limit")
-        digest=hashlib.sha256(raw).hexdigest()
-        m={"schema_version":"1","key":key,"sha256":digest,"raw_bytes":len(raw),"provenance":provenance,"created_at":utc_now()}
-        e={"manifest":m,"signature_hmac_sha256":hmac.new(self._key,_canonical(m),hashlib.sha256).hexdigest()}
+        expected={"schema_version":"1","key":key,"sha256":hashlib.sha256(raw).hexdigest(),
+                  "raw_bytes":len(raw),"provenance":provenance,"created_at":manifest.get("created_at")}
+        if manifest!=expected or len(raw)>self.max_object_bytes:
+            raise ValueError("externally supplied manifest does not match candidate or memory policy")
+        if not isinstance(certificate,str):
+            raise ValueError("external certificate is required")
+        expected_certificate=hmac.new(self._verification_key,_canonical(manifest),hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(certificate,expected_certificate):
+            raise ValueError("external manifest certificate rejected")
+        digest=manifest["sha256"]
+        envelope={"manifest":manifest,"certificate_hmac_sha256":certificate}
         blob=self.cold/(digest+".json")
         with self._lock:
             if blob.exists():
-                if hashlib.sha256(blob.read_bytes()).hexdigest()!=digest: raise MemoryBraidError("existing COLD object corrupt; refusing overwrite")
-            else: _atomic_write(blob,raw)
-            _atomic_write(self._manifest_path(key),_canonical(e))
-            self.ledger.append("MEMORY_STORED_COLD",{"key":key,"sha256":digest,"raw_bytes":len(raw),"source":provenance["source"]})
+                if hashlib.sha256(blob.read_bytes()).hexdigest()!=digest:
+                    raise MemoryBraidError("existing COLD object corrupt; refusing overwrite")
+            else:
+                _atomic_write(blob,raw)
+            _atomic_write(self._manifest_path(key),_canonical(envelope))
+            self.ledger.append("MEMORY_STORED_COLD",{"key":key,"sha256":digest,"raw_bytes":len(raw),
+                                "source":provenance["source"],"certificate":"external-hmac-verified"})
         return {"key":key,"sha256":digest,"raw_bytes":len(raw),"tier":"COLD"}
+
     def stage(self,key):
         with self._lock:
             e=self._load_envelope(key); digest=e["manifest"].get("sha256","")
@@ -72,9 +101,9 @@ class MemoryBraid:
             self.ledger.append("MEMORY_STAGED_SSD",{"key":key,"pocket_id":pid,"sha256":digest})
             return pid
     def _certify(self,key,e):
-        m=e.get("manifest"); sig=e.get("signature_hmac_sha256")
+        m=e.get("manifest"); sig=e.get("certificate_hmac_sha256")
         if not isinstance(m,dict) or m.get("key")!=key: return False,"manifest identity invalid"
-        try: expected=hmac.new(self._key,_canonical(m),hashlib.sha256).hexdigest()
+        try: expected=hmac.new(self._verification_key,_canonical(m),hashlib.sha256).hexdigest()
         except (TypeError,ValueError): return False,"manifest is not canonical JSON"
         if not isinstance(sig,str) or not hmac.compare_digest(sig,expected): return False,"certification HMAC invalid"
         p=m.get("provenance")
