@@ -1,10 +1,17 @@
 import json
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 from bct_computer.core import HashChainLedger, IntegrityStore
+
+def _append_ledger_batch(args):
+    path, worker = args
+    ledger = HashChainLedger(Path(path))
+    for index in range(8):
+        ledger.append("PROCESS_CONCURRENT", {"worker": worker, "index": index})
+    return 8
 
 
 class IntegrityRegressionTests(unittest.TestCase):
@@ -123,6 +130,15 @@ class IntegrityRegressionTests(unittest.TestCase):
         result = HashChainLedger(ledger_path).verify()
         self.assertTrue(result["valid"])
         self.assertEqual(result["records"], 60)
+
+    def test_multiprocess_ledger_appends_preserve_chain(self):
+        ledger_path = self.state / "multiprocess.jsonl"
+        with ProcessPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(_append_ledger_batch, [(str(ledger_path), worker) for worker in range(4)]))
+        self.assertEqual(sum(results), 32)
+        result = HashChainLedger(ledger_path).verify()
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["records"], 32)
 
     def test_ledger_truncation_breaks_chain(self):
         ledger = HashChainLedger(self.state / "evidence.jsonl")
