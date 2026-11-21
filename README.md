@@ -2,7 +2,7 @@
 
 **JGA Enterprises | Research, architecture, and BCT Computer engineering**
 
-This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a Windows-resident layer intended to help resource-constrained computers run workloads more predictably while improving integrity monitoring and recoverability. It does not replace Windows.
+This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a cross-platform, user-mode reference runtime for supported Windows and Linux hosts. It is intended to improve observability, AVA-owned workload admission, data integrity, controlled recovery, and evidence quality. It does not replace either operating system or its kernel.
 
 ## Public search and third-party information disclaimer
 
@@ -26,7 +26,7 @@ This notice is informational. It does not imply that any particular search resul
 
 ## Product boundary
 
-BCT Computer sits **on top of Windows**. Windows remains the operating system, scheduler, memory manager, security boundary, and driver environment. This project does not replace the Windows kernel or claim privileged control of all memory.
+BCT Computer runs in user mode on supported Windows and Linux hosts. The host OS retains kernel, scheduling, paging, driver, and platform-security authority. The current Resource Governor observes host telemetry and manages only explicitly AVA-owned workload budgets/caches; it does not impose global memory ceilings or control unrelated processes.
 
 The initial reference runtime observes state, hashes only explicitly enrolled folders, records timestamped hash-chained events, copies suspicious content into quarantine evidence, and restores only from a verified snapshot after explicit operator approval. It does not silently delete or overwrite user files, disable Microsoft Defender, or expose a network listener.
 
@@ -34,11 +34,13 @@ The initial reference runtime observes state, hashes only explicitly enrolled fo
 
 | Tier | Backing | Role |
 |---|---|---|
-| HOT | RAM | Small active working set and bounded cache |
-| WARM | SSD | Staged, dependency-aware working set |
-| COLD | SSD / external protected storage | Content-addressed objects, manifests, snapshots, recovery history |
+The authoritative AVA memory flow is: **AVA selects → stitch into braid → verification pockets → SSD staging → Möbius loop (certify, verify, validate) → HOT RAM**. Only all-three-gates-passed memory may enter HOT. AVA governs retention and return to COLD, while policy enforces the boundary. COLD retrieval re-enters the same pipeline. `MemoryBraid` is the initial local implementation; it is not yet end-to-end integrated with AVA's model/orchestration runtime.
 
-This is a data-placement architecture. SSD is not equivalent to RAM, and the design does not make an arbitrary large model fit into 8 GB. Performance claims require same-machine, same-workload baseline comparisons.
+- **HOT:** verified active memory in RAM.
+- **WARM:** SSD staging and verification-pocket working set. Candidate WARM data is not trusted active memory.
+- **COLD:** persistent long-term content-addressed memory and provenance.
+
+SSD is not equivalent to RAM and cannot make an arbitrary large model fit into 8 GB. Performance claims require same-machine, same-workload comparisons.
 
 ## Security and recovery rules
 
@@ -58,6 +60,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m unittest discover -s tests -v
 python -m bct_computer.cli --help
+python -m bct_computer.rooms_api --fault-demo
 ```
 
 Run the Windows bootstrap from the repository root:
@@ -131,3 +134,8 @@ python -m bct_computer.supabase_sync --ledger "$env:LOCALAPPDATA\\JGA\\BCTComput
 \`\`\`
 
 Never put the service-role key in browser code, GitHub, or a committed \`.env\` file. Supabase sync is an evidence mirror, not independent witnessing.
+
+
+## Repository state correction (2026-11-21)
+
+The current implementation entry points are `bct_computer.rooms_api`, `bct_computer.memory_braid`, and `bct_computer.linux_hardening`. Earlier draft references to `rooms_server`, `memory_pipeline`, `linux_inventory`, and a Supabase evidence mirror are not authoritative for this branch. Use the implementation and claims register linked above.
