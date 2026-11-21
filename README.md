@@ -134,6 +134,7 @@ Do not claim “hacker-proof,” “no freezes,” “zero data loss,” autonom
 
 ## Key engineering documents
 
+- [BCT Computer Master Integration Specification](docs/BCT_COMPUTER_MASTER_INTEGRATION_SPEC.md)
 - [Integrated Three-Room, Phoenix, Offline Trio, and AVA Architecture](docs/BCT_INTEGRATED_THREE_ROOM_PHOENIX_TRIO_AVA_2026-11-21.md)
 - [BCT Computer Next-Generation Specification](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md)
 - [BCT Computer Roadmap](docs/BCT_COMPUTER_ROADMAP.md)
