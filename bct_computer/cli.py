@@ -1,27 +1,111 @@
-import argparse, json, platform, sys
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import sys
+import time
 from pathlib import Path
+
 from .core import HashChainLedger, IntegrityStore
+from .governor import recommendations, sample_system
+
+
+def _emit(obj):
+    print(json.dumps(obj, indent=2, sort_keys=True, default=str))
+
+
+def _append_bounded(path: Path, record: dict, max_bytes: int = 5 * 1024 * 1024):
+    """Optional bounded telemetry log; retain at most three rotated generations."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.stat().st_size >= max_bytes:
+        oldest = path.with_suffix(path.suffix + ".3")
+        if oldest.exists():
+            oldest.unlink()
+        for index in (2, 1):
+            source = path.with_suffix(path.suffix + f".{index}")
+            if source.exists():
+                source.replace(path.with_suffix(path.suffix + f".{index + 1}"))
+        path.replace(path.with_suffix(path.suffix + ".1"))
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+        stream.flush()
+
+
+def _governor(args):
+    if args.action in ("sample", "recommend"):
+        sample = sample_system()
+        result = {"sample": sample}
+        if args.action == "recommend":
+            result["recommendations"] = recommendations(sample, reserve_ratio=args.reserve_ratio)
+        if args.output:
+            _append_bounded(args.output, result)
+        _emit(result)
+        return 0
+
+    count = 0
+    try:
+        while args.samples == 0 or count < args.samples:
+            sample = sample_system()
+            result = {"sample": sample, "recommendations": recommendations(sample, reserve_ratio=args.reserve_ratio)}
+            if args.output:
+                _append_bounded(args.output, result)
+            print(json.dumps(result, sort_keys=True, default=str), flush=True)
+            count += 1
+            if args.samples == 0 or count < args.samples:
+                time.sleep(args.interval)
+    except KeyboardInterrupt:
+        print("\nGovernor stopped by operator.", file=sys.stderr)
+    return 0
+
 
 def main():
-    p=argparse.ArgumentParser(prog="bct-computer"); sub=p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("status", help="Control Room: read-only machine snapshot")
+    p = argparse.ArgumentParser(prog="bct-computer")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status", help="Control Room: read-only runtime identity")
     sub.add_parser("proof", help="Proof Room: verify local evidence ledger")
     sub.add_parser("braid", help="Braid Room: show tier policy and storage paths")
     for name in ("enroll", "scan"):
-        q=sub.add_parser(name); q.add_argument("--root", required=True, type=Path); q.add_argument("--state", required=True, type=Path)
-    a=p.parse_args()
-    if a.cmd == "status":
-        print(json.dumps({"platform":platform.platform(),"python":sys.version,"mode":"read-only reference runtime"}, indent=2)); return 0
-    if a.cmd == "proof":
-        import os
-        path=Path(os.environ.get("BCT_STATE", Path.home()/"AppData"/"Local"/"JGA"/"BCTComputer"/"state"))
-        result=HashChainLedger(path/"evidence.jsonl").verify(); print(json.dumps({"ledger_path":str(path/"evidence.jsonl"),**result}, indent=2)); return 0
-    if a.cmd == "braid":
-        import os
-        root=Path(os.environ.get("BCT_ROOT", Path.home()/"AppData"/"Local"/"JGA"/"BCTComputer"))
-        print(json.dumps({"HOT":"bounded in-process working set (RAM)","WARM":"staged dependencies and indexes (SSD)","COLD":"snapshots, manifests and evidence (SSD/external media)","root":str(root),"status":"policy view only; no automatic tier migration enabled"}, indent=2)); return 0
-    store=IntegrityStore(a.root,a.state)
-    if a.cmd == "enroll": print(json.dumps({"files":len(store.enroll()["files"])}, indent=2)); return 0
-    findings=store.scan(); print(json.dumps(findings, indent=2)); return 1 if any(x["status"] != "OK" for x in findings) else 0
+        q = sub.add_parser(name)
+        q.add_argument("--root", required=True, type=Path)
+        q.add_argument("--state", required=True, type=Path)
 
-if __name__ == "__main__": raise SystemExit(main())
+    gov = sub.add_parser("governor", help="Cross-platform read-only resource governor")
+    gov.add_argument("action", choices=("sample", "recommend", "watch"))
+    gov.add_argument("--interval", type=float, default=5.0, help="watch interval in seconds")
+    gov.add_argument("--samples", type=int, default=0, help="watch sample count; 0 means until Ctrl+C")
+    gov.add_argument("--reserve-ratio", type=float, default=0.20)
+    gov.add_argument("--output", type=Path, default=None, help="optional bounded JSONL telemetry log")
+
+    a = p.parse_args()
+    if a.cmd == "status":
+        _emit({"platform": platform.platform(), "python": sys.version, "mode": "read-only reference runtime"})
+        return 0
+    if a.cmd == "proof":
+        path = Path(os.environ.get("BCT_STATE", Path.home() / ".local" / "share" / "JGA" / "BCTComputer" / "state"))
+        result = HashChainLedger(path / "evidence.jsonl").verify()
+        _emit({"ledger_path": str(path / "evidence.jsonl"), **result})
+        return 0
+    if a.cmd == "braid":
+        root = Path(os.environ.get("BCT_ROOT", Path.home() / ".local" / "share" / "JGA" / "BCTComputer"))
+        _emit({"HOT": "bounded in-process working set (RAM)", "WARM": "staged dependencies and indexes (SSD)", "COLD": "snapshots, manifests and evidence (SSD/external media)", "root": str(root), "status": "policy view only; automatic tier migration is not enabled"})
+        return 0
+    if a.cmd == "governor":
+        if a.interval < 0.5 or a.interval > 3600:
+            p.error("--interval must be between 0.5 and 3600 seconds")
+        if a.samples < 0:
+            p.error("--samples cannot be negative")
+        return _governor(a)
+
+    store = IntegrityStore(a.root, a.state)
+    if a.cmd == "enroll":
+        _emit({"files": len(store.enroll()["files"])})
+        return 0
+    findings = store.scan()
+    _emit(findings)
+    return 1 if any(x["status"] != "OK" for x in findings) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
