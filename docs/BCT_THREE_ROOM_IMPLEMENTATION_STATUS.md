@@ -23,10 +23,10 @@ The rooms consume one JSON state schema from one local service. This is a read-o
 4. Verify gate recomputes SHA-256 and checks optional expected digest.
 5. Validate gate checks JSON object shape, timezone-aware freshness, and duplicate dependencies.
 6. Any failed gate moves the candidate to quarantine and prevents HOT admission.
-7. All gates passing permits an in-process HOT entry and a durable content-addressed COLD copy.
-8. Cold retrieval re-enters all three gates; demotion removes only HOT residency.
+7. All gates passing permits a durable content-addressed COLD archive. HOT admission is a separate AVA-selected operation; bulk Supabase sync never loads every row into RAM.
+8. AVA can select a COLD object by memory ID; cold retrieval re-enters all three gates before HOT admission. Demotion removes only HOT residency.
 
-**Important limitation:** the current certify gate does not verify a digital signature, and the three gates do not yet constitute independent trust authorities. The implementation is a local reference pipeline, not the full cryptographic Möbius/witness system. The HOT dictionary is process-local RAM, not a managed OS memory region. The caller currently provides AVA selection decisions; autonomous AVA intelligence is not implemented by this module.
+**Important limitation:** the current certify gate does not verify a digital signature, and the three gates do not yet constitute independent trust authorities. The implementation is a local reference pipeline, not the full cryptographic Möbius/witness system. Gate decisions are written to a separate process-safe local hash-chained ledger before promotion. The HOT view is exposed as a read-only snapshot; the memory root and its directories must be private on POSIX. The HOT dictionary is process-local RAM, not a managed OS memory region. The caller currently provides AVA selection decisions; autonomous AVA intelligence is not implemented by this module.
 
 ## Navy Linux hardening increment
 
@@ -38,13 +38,13 @@ The returned score is explicitly `profile_alignment_not_security_score`. A real 
 
 Two distinct Supabase paths are present:
 
-1. **AVA shared memory:** `bct_computer.supabase_memory.SupabaseAVAMemory` uses the existing `ava.memories` chain and the service-role-only `ava_verify_memory_chain` / `ava_append_memory` RPCs. The cursor RPC `ava_recall_memory_after` is added by `supabase/migrations/20261121_ava_memory_cursor.sql`. Each page is checked locally against a previously recorded sequence/head before optional admission through the local memory pipeline.
+1. **AVA shared memory:** `bct_computer.supabase_memory.SupabaseAVAMemory` uses the existing `ava.memories` chain and the service-role-only `ava_verify_memory_chain` / `ava_append_memory` RPCs. The cursor RPC `ava_recall_memory_after` is added by `supabase/migrations/20261121_ava_memory_cursor.sql`. Each page is fetched in one database-locked snapshot that returns both the verified chain head and cursor rows. The client checks sequence ordering, predecessor linkage, entry IDs, and entry hashes locally against a prior-head hash-chained witness ledger, then archives verified rows into COLD. AVA must explicitly select and retrieve a COLD entry to re-run the gates before HOT admission.
 2. **BCT runtime evidence mirror:** `supabase/migrations/20261121_bct_events.sql` and `python -m bct_computer.supabase_sync --ledger PATH` mirror BCT event-ledger records.
 - Required environment variables: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - The service-role key must remain on the trusted machine/server and must never be placed in the browser, GitHub source, or a committed .env file.
 - For AVA memory, apply the existing AVA repository migrations 001, 002, and 003 first, then `20261121_ava_memory_cursor.sql`. Apply `20261121_bct_events.sql` separately for the BCT event mirror. The live database migration state has not been checked from this repository.
 - The AVA shared-memory chain is not application-layer encrypted by this adapter. Supabase database administrators and anyone holding the service-role key can read its payloads. Never put secrets or owner-room private content in it.
-- The local witness file detects divergence from a previously recorded head after the first sync. It is not an independent external witness, and a consistent rewrite before the first sync remains undetectable without an external anchor.
+- The local hash-chained witness ledger detects divergence from a previously recorded head after the first sync. It is not an independent external witness, and a consistent rewrite before the first sync remains undetectable without an external anchor.
 - Supabase event mirroring is not independent witnessing unless access, signing, retention, and administrative failure domains are separately designed and tested.
 
 ## Local commands

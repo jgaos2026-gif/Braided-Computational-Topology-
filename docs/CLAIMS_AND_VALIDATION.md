@@ -9,14 +9,14 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 | Fewer freezes / improved responsiveness | Unproven target | Long-duration controlled workload trials with hangs, latency distributions, and failure counts |
 | AVA memory braid admission | Local reference stages candidates in WARM SSD pockets, runs certify/verify/validate, quarantines failures, admits all-pass candidates to process-local HOT, persists COLD, and records gate decisions in a local hash chain. Supabase shared-memory client code added; no live sync verified. | Cryptographic certification, independent witness, AVA selection integration, bounded HOT scheduler, Supabase migration/live sync tests, interrupted-transfer and concurrency tests |
 | Better data integrity | Limited reference prototype | Adversarial mutation, path traversal, symlink/reparse-point, concurrency, crash, and Windows integration tests |
-| Independently authenticated evidence | Not implemented; local hash chain only | Signed checkpoints, protected signing keys, external witness, freshness/rollback tests |
+| Independently authenticated evidence | Local hash-chain ledgers are now process-locked across threads/processes; no signing key or external witness | Signed checkpoints, protected signing keys, external witness, freshness/rollback tests |
 | Transactional snapshots | Not implemented; current snapshot path is not fully transactional | Crash/fault injection proving incomplete generations are never accepted |
 | Protected baseline history | Not implemented; re-enrollment needs authorization/versioning | Unauthorized re-enrollment rejection and auditable version/rollback tests |
 | Quarantine containment | Evidence-copy behavior only; original is not isolated | Separate enforcement mechanism and tests proving access is restricted within authorized scope |
 | Self-healing | Narrow, operator-approved file restore only | Fault injection, independent recovery-source verification, sectional validation, approval gates, and rollback tests |
 | Independent SB712 quorum | Architecture proposal only | Separate identities/failure domains, witness compromise/unavailability/conflict tests |
 | AVA authority separation | Architecture proposal only | Authenticated requests, SB689 policy enforcement, SB690 transaction checks, least-privilege tests |
-| Interactive Control/Proof/Braid Rooms | Read-only loopback dashboard implemented with shared state response and aggregated local evidence/event sources. Not yet a full authenticated interactive runtime; BCT-66 drawing is static. | Authenticated local service, live runtime event bus, role checks, authorized controls, fault injection, stale-data behavior, emergency stop |
+| Interactive Control/Proof/Braid Rooms | Read-only loopback dashboard implemented with one state response, verified local event ledgers, and static topology reference. Not yet a full authenticated interactive runtime; BCT-66 drawing is static. | Authenticated local service, live runtime event bus, role checks, authorized controls, fault injection, stale-data behavior, emergency stop |
 | Protection from hackers | Not established | Threat model, penetration test, Windows hardening review, independent security audit |
 | Zero data loss | Not claimed | Defined failure model and durability testing; absolute zero loss cannot be guaranteed |
 
@@ -44,7 +44,7 @@ Use precise language: “prototype,” “designed to,” and “measured in thi
 
 
 - Linux profile assessment is read-only; its score is explicitly profile alignment, not security effectiveness. Package removal, dependency resolution, host hardening, mission regression, and penetration testing remain unimplemented.
-- The Supabase AVA memory adapter uses the existing ava schema and cursor RPC migration. Live credentials, migration application, and live database verification are not confirmed.
+- The Supabase AVA memory adapter uses the existing ava schema and a database-locked cursor snapshot RPC; client code checks entry IDs/hashes and a local prior-head ledger before archiving to COLD. Live credentials, migration application, and live database verification are not confirmed.
 - Phoenix Patrol / Offline Trio full runtime, 5-minute sectional scheduler, 15-minute rotating scan, emergency capsules, and independent SB712 quorum remain unimplemented.
 - GitHub Actions Windows/Linux × Python 3.12/3.14 jobs were created, but the attempted run failed before any job steps because no runner was assigned. No CI test result is available; do not report a pass.
 

@@ -124,7 +124,7 @@ Run the read-only local console:
 python -m bct_computer.rooms_server --port 8765
 ```
 
-Open `http://127.0.0.1:8765`. The Control, Proof, and Braid rooms share one local state response. The dashboard does not execute privileged controls. The 66-strand drawing is a static topology reference; live strand-level flow is not yet implemented.
+Open `http://127.0.0.1:8765`. In VS Code, open the repository with `code .`, run the tests, then launch the local dashboard. The Control, Proof, and Braid rooms share one local state response. The dashboard does not execute privileged controls. The 66-strand drawing is a static topology reference; live strand-level flow is not yet implemented.
 
 The AVA memory admission reference pipeline is available in `bct_computer.memory_pipeline`. It stages candidates in SSD verification pockets, writes each gate decision to a local hash-chained gate ledger, runs certify/verify/validate gates, quarantines any failed candidate, and admits only all-gates-passed candidates to its process-local HOT dictionary. Its certify gate currently checks provenance completeness, not digital signatures or an independent witness.
 
@@ -151,10 +151,10 @@ Apply the existing AVA migrations 001, 002, and 003 first, then apply supabase/m
 
 \`\`\`powershell
 python -m bct_computer.supabase_memory verify
-python -m bct_computer.supabase_memory sync --witness "$env:LOCALAPPDATA\\JGA\\BCTComputer\\state\\ava-memory-witness.json"
+python -m bct_computer.supabase_memory sync --witness "$env:LOCALAPPDATA\\JGA\\BCTComputer\\state\\ava-memory-witness.jsonl"
 \`\`\`
 
-The client verifies sequence ordering, predecessor linkage, entry IDs, and entry hashes locally against the prior witnessed head before it stages a page through the three-gate memory pipeline. The first sync establishes a local baseline; a consistent rewrite before that first sync cannot be detected without an external anchor. The local witness is not independent. The shared memory rows are plaintext at the application layer. Database administrators and anyone with the service-role key can read them. Never store secrets or owner-room private content in the shared chain.
+The client verifies sequence ordering, predecessor linkage, entry IDs, and entry hashes locally against the prior witnessed head before it stages a page through the three-gate memory pipeline. The first sync establishes a local hash-chained baseline; a consistent rewrite before that first sync cannot be detected without an external anchor. The local witness ledger is not independent. The shared memory rows are plaintext at the application layer. Database administrators and anyone with the service-role key can read them. Never store secrets or owner-room private content in the shared chain.
 
 ## Navy demonstration
 

@@ -12,21 +12,26 @@ as $$
 declare
   chain jsonb;
 begin
+  -- Serialize against append_memory so chain metadata and returned rows share one stable head.
+  lock table ava.memories in share mode;
   chain := ava.verify_memory_chain();
   if coalesce((chain ->> 'ok')::boolean, false) is not true then
     raise exception 'AVA_GATE_REFUSED layer=crypto reason=memory chain verification failed';
   end if;
-  return coalesce((
-    select jsonb_agg(to_jsonb(m) order by m.seq)
-    from (
-      select entry_id, timestamp_text, thread_id, cycle_id, division, role,
-             text, evidence_hash, previous_hash, entry_hash, source, seq, created_at
-      from ava.memories
-      where seq > greatest(0, coalesce(p_after_seq, 0))
-      order by seq
-      limit greatest(1, least(coalesce(p_limit, 100), 100))
-    ) m
-  ), '[]'::jsonb);
+  return jsonb_build_object(
+    'chain', chain,
+    'rows', coalesce((
+      select jsonb_agg(to_jsonb(m) order by m.seq)
+      from (
+        select entry_id, timestamp_text, thread_id, cycle_id, division, role,
+               text, evidence_hash, previous_hash, entry_hash, source, seq, created_at
+        from ava.memories
+        where seq > greatest(0, coalesce(p_after_seq, 0))
+        order by seq
+        limit greatest(1, least(coalesce(p_limit, 100), 100))
+      ) m
+    ), '[]'::jsonb)
+  );
 end;
 $$;
 
