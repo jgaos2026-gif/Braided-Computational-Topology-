@@ -12,6 +12,10 @@ from .core import HashChainLedger
 
 SOURCES=("ava-merged","talent-agent-plus","jays-graphic-arts")
 GENESIS="GENESIS"
+if os.name=="nt":
+    DATA_HOME=Path(os.environ.get("LOCALAPPDATA",Path.home()/"AppData"/"Local"))/"JGA"
+else:
+    DATA_HOME=Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local"/"share"))/"JGA"
 
 class SupabaseMemoryError(RuntimeError): pass
 class MemoryChainDivergence(SupabaseMemoryError): pass
@@ -166,8 +170,8 @@ def main():
     sub=parser.add_subparsers(dest="action",required=True)
     sub.add_parser("verify",help="verify the complete remote AVA memory chain")
     sync=sub.add_parser("sync",help="verify one remote page and stage it through local memory gates")
-    sync.add_argument("--witness",type=Path,default=Path(os.environ.get("BCT_AVA_WITNESS",Path.home()/".local"/"share"/"JGA"/"BCTComputer"/"state"/"ava-memory-witness.jsonl")))
-    sync.add_argument("--memory-root",type=Path,default=Path(os.environ.get("BCT_MEMORY_ROOT",Path.home()/".local"/"share"/"JGA"/"AVA"/"memory-braid")))
+    sync.add_argument("--witness",type=Path,default=Path(os.environ.get("BCT_AVA_WITNESS",DATA_HOME/"BCTComputer"/"state"/"ava-memory-witness.jsonl")))
+    sync.add_argument("--memory-root",type=Path,default=Path(os.environ.get("BCT_MEMORY_ROOT",DATA_HOME/"AVA"/"memory-braid")))
     sync.add_argument("--limit",type=int,default=100)
     args=parser.parse_args()
     client=SupabaseAVAMemory()
