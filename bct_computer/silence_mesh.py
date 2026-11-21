@@ -437,7 +437,11 @@ class SilenceMesh:
             if self._quarantined((src, dst), current):
                 self._quar_dropped[(src, dst)] = self._quar_dropped.get((src, dst), 0) + 1
                 return
-            self._deliver(membrane, membrane.seal(payload, current), current)
+            # The sender authenticates with the mesh's expected directional
+            # key, not the membrane's mutable verifier key. A corrupted
+            # membrane must reject traffic rather than self-authenticate it.
+            envelope = membrane.seal(payload, current, key=self._edge_key(src, dst))
+            self._deliver(membrane, envelope, current)
 
     def route(self, src: str, dst: str, now: float | None = None) -> list[str] | None:
         current = time.time() if now is None else now
