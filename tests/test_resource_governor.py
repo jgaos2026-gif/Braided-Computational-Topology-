@@ -1,4 +1,6 @@
 import unittest
+import os
+import stat
 import hashlib
 import tempfile
 import zlib
@@ -82,6 +84,16 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertEqual(cache.get("b"), "B")
         self.assertLessEqual(cache.bytes, 10)
         self.assertLessEqual(len(cache._items), 2)
+
+    def test_braid_store_posix_permissions_are_private(self):
+        if os.name != "posix":
+            self.skipTest("POSIX permissions only")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "private-state"
+            with BraidStore(root) as store:
+                self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(store.cold_dir.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(store.db_path.stat().st_mode), 0o600)
 
     def test_braid_store_hot_warm_cold_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
