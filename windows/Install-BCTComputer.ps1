@@ -27,8 +27,19 @@ $env:BCT_MEMORY_ROOT=Join-Path $root 'memory-braid'
 $python=Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { throw 'BCT Python environment is missing. Rerun Install-BCTComputer.ps1.' }
 $server=Start-Process -FilePath $python -ArgumentList @('-m','bct_computer.rooms_server','--host','127.0.0.1','--port','8765') -WorkingDirectory $root -PassThru
-Start-Sleep -Seconds 2
-if ($server.HasExited) { throw 'BCT room server exited during startup. Check port 8765 and the Python runtime.' }
+$ready=$false
+for ($attempt=0; $attempt -lt 20; $attempt++) {
+    if ($server.HasExited) { break }
+    try {
+        $response=Invoke-WebRequest -Uri 'http://127.0.0.1:8765/api/state' -UseBasicParsing -TimeoutSec 1
+        if ($response.StatusCode -eq 200) { $ready=$true; break }
+    } catch { }
+    Start-Sleep -Milliseconds 500
+}
+if (-not $ready) {
+    if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+    throw 'BCT room server did not return a healthy /api/state response on 127.0.0.1:8765.'
+}
 Start-Process 'http://127.0.0.1:8765'
 '@
 Set-Content -LiteralPath $roomsLauncher -Value $roomsLauncherText -Encoding UTF8
