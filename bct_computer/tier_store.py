@@ -107,19 +107,23 @@ class BraidStore:
         now = time.time_ns()
         with self._lock:
             self.db.execute("BEGIN IMMEDIATE")
-            self.db.execute(
-                "INSERT INTO warm_cache(digest,payload,size_bytes,touched_ns) VALUES(?,?,?,?) "
-                "ON CONFLICT(digest) DO UPDATE SET payload=excluded.payload,size_bytes=excluded.size_bytes,touched_ns=excluded.touched_ns",
-                (digest, compressed, len(compressed), now),
-            )
-            total = self.db.execute("SELECT COALESCE(SUM(size_bytes),0) FROM warm_cache").fetchone()[0]
-            while total > self.warm_max_bytes:
-                row = self.db.execute("SELECT digest,size_bytes FROM warm_cache ORDER BY touched_ns ASC LIMIT 1").fetchone()
-                if row is None:
-                    break
-                self.db.execute("DELETE FROM warm_cache WHERE digest=?", (row[0],))
-                total -= row[1]
-            self.db.commit()
+            try:
+                self.db.execute(
+                    "INSERT INTO warm_cache(digest,payload,size_bytes,touched_ns) VALUES(?,?,?,?) "
+                    "ON CONFLICT(digest) DO UPDATE SET payload=excluded.payload,size_bytes=excluded.size_bytes,touched_ns=excluded.touched_ns",
+                    (digest, compressed, len(compressed), now),
+                )
+                total = self.db.execute("SELECT COALESCE(SUM(size_bytes),0) FROM warm_cache").fetchone()[0]
+                while total > self.warm_max_bytes:
+                    row = self.db.execute("SELECT digest,size_bytes FROM warm_cache ORDER BY touched_ns ASC LIMIT 1").fetchone()
+                    if row is None:
+                        break
+                    self.db.execute("DELETE FROM warm_cache WHERE digest=?", (row[0],))
+                    total -= row[1]
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                raise
 
     def put(self, key: str, value: Any) -> dict[str, Any]:
         if not isinstance(key, str) or not key or len(key.encode("utf-8")) > 1024:
@@ -138,12 +142,16 @@ class BraidStore:
             else:
                 _atomic_write(target, compressed)
             self.db.execute("BEGIN IMMEDIATE")
-            self.db.execute(
-                "INSERT INTO objects(key,digest,raw_size,compressed_size,updated_ns) VALUES(?,?,?,?,?) "
-                "ON CONFLICT(key) DO UPDATE SET digest=excluded.digest,raw_size=excluded.raw_size,compressed_size=excluded.compressed_size,updated_ns=excluded.updated_ns",
-                (key, digest, len(raw), len(compressed), time.time_ns()),
-            )
-            self.db.commit()
+            try:
+                self.db.execute(
+                    "INSERT INTO objects(key,digest,raw_size,compressed_size,updated_ns) VALUES(?,?,?,?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET digest=excluded.digest,raw_size=excluded.raw_size,compressed_size=excluded.compressed_size,updated_ns=excluded.updated_ns",
+                    (key, digest, len(raw), len(compressed), time.time_ns()),
+                )
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                raise
             self._warm_insert(digest, compressed)
             self.hot.put(key, value, len(raw))
         return {"key": key, "sha256": digest, "raw_bytes": len(raw), "compressed_bytes": len(compressed)}
@@ -214,7 +222,7 @@ class BraidStore:
             warm_bytes, warm_items = self.db.execute("SELECT COALESCE(SUM(size_bytes),0),COUNT(*) FROM warm_cache").fetchone()
             cold_bytes = sum(p.stat().st_size for p in self.cold_dir.rglob("*.z") if p.is_file())
             return {
-                "hot": {"items": self.hot.item_count, "bytes": self.hot.bytes, "max_bytes": self.hot.max_bytes},
+                "hot": {"items": self.hot.item_count, "bytes": self.hot.byte_count, "max_bytes": self.hot.max_bytes},
                 "warm": {"items": warm_items, "bytes": warm_bytes, "max_bytes": self.warm_max_bytes},
                 "cold": {"logical_objects": object_count, "unique_blobs": unique_blobs, "bytes": cold_bytes},
                 "root": str(self.root),
