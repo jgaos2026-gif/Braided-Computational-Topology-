@@ -130,6 +130,7 @@ class IntegrityStore:
     def _snapshot_key(self, create: bool = False) -> bytes:
         self.trust.mkdir(parents=True, exist_ok=True)
         if self.key_path.exists():
+            if _is_reparse_or_link(self.key_path): raise ValueError("Snapshot trust key cannot be a symlink or reparse point")
             key = self.key_path.read_bytes()
             if len(key) != 32: raise ValueError("Snapshot trust key is invalid; refusing recovery")
             return key
@@ -181,11 +182,15 @@ class IntegrityStore:
             raise ValueError("Recovery source must be a direct, regular snapshot generation")
         generation = snap.name
         manifest_path = snap / "manifest.json"
+        marker_path = snap / "COMPLETE"
+        if _is_reparse_or_link(manifest_path) or _is_reparse_or_link(marker_path):
+            raise ValueError("Snapshot metadata cannot be a symlink or reparse point")
         manifest_bytes = manifest_path.read_bytes()
-        marker = (snap / "COMPLETE").read_text(encoding="ascii").strip()
+        marker = marker_path.read_text(encoding="ascii").strip()
         digest = hashlib.sha256(manifest_bytes).hexdigest()
         if not hmac.compare_digest(marker, digest): raise ValueError("Snapshot completion marker mismatch")
         attestation_path = self.trust / (generation + ".attestation.json")
+        if _is_reparse_or_link(attestation_path): raise ValueError("Snapshot attestation cannot be a symlink or reparse point")
         if not attestation_path.is_file(): raise ValueError("Snapshot has no external trust attestation")
         attestation = json.loads(attestation_path.read_text(encoding="utf-8"))
         if attestation.get("generation") != generation or attestation.get("manifest_sha256") != digest:
