@@ -95,7 +95,9 @@ class MemoryBraidPipeline:
             return result
         cold_path=self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")
         try:
+            if cold_path.is_symlink(): raise AdmissionRejected("verify","COLD object path is a symlink")
             if cold_path.exists():
+                if not cold_path.is_file(): raise AdmissionRejected("verify","COLD object is not a regular file")
                 existing=json.loads(cold_path.read_text(encoding="utf-8"))
                 existing_digest=hashlib.sha256(canonical_bytes(existing["payload"])).hexdigest()
                 if existing.get("memory_id")!=memory_id or existing.get("sha256")!=digest or existing_digest!=digest:
@@ -157,7 +159,9 @@ class MemoryBraidPipeline:
         return self._gate("validate",passed,reason,hashlib.sha256(canonical_bytes(payload)).hexdigest())
 
     def retrieve_cold(self,memory_id:str,digest:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
-        envelope=json.loads((self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")).read_text(encoding="utf-8"))
+        path=self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")
+        if path.is_symlink() or not path.is_file(): raise AdmissionRejected("verify","COLD object missing or unsafe")
+        envelope=json.loads(path.read_text(encoding="utf-8"))
         if envelope.get("memory_id")!=memory_id or envelope.get("sha256")!=digest:
             raise AdmissionRejected("verify","cold identity mismatch")
         return self.admit(memory_id=memory_id,payload=envelope["payload"],provenance=provenance,
@@ -165,7 +169,7 @@ class MemoryBraidPipeline:
 
     def retrieve_cold_by_id(self,memory_id:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
         suffix="."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json"
-        matches=list(self.cold.glob("*"+suffix))
+        matches=[p for p in self.cold.glob("*"+suffix) if not p.is_symlink() and p.is_file()]
         if len(matches)!=1: raise KeyError(memory_id)
         envelope=json.loads(matches[0].read_text(encoding="utf-8"))
         return self.retrieve_cold(memory_id,envelope["sha256"],provenance=provenance,dependencies=dependencies)
