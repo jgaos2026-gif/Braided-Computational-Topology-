@@ -187,7 +187,7 @@ class BraidStore:
     def delete(self, key: str) -> bool:
         """Remove a logical key; retain content-addressed cold bytes for audit/recovery."""
         with self._lock:
-            self.hot.put(key, None, 0)
+            self.hot.delete(key)
             row = self.db.execute("SELECT 1 FROM objects WHERE key=?", (key,)).fetchone()
             self.db.execute("DELETE FROM objects WHERE key=?", (key,))
             self.db.commit()
@@ -214,7 +214,7 @@ class BraidStore:
             warm_bytes, warm_items = self.db.execute("SELECT COALESCE(SUM(size_bytes),0),COUNT(*) FROM warm_cache").fetchone()
             cold_bytes = sum(p.stat().st_size for p in self.cold_dir.rglob("*.z") if p.is_file())
             return {
-                "hot": {"items": len(self.hot._items), "bytes": self.hot.bytes, "max_bytes": self.hot.max_bytes},
+                "hot": {"items": self.hot.item_count, "bytes": self.hot.bytes, "max_bytes": self.hot.max_bytes},
                 "warm": {"items": warm_items, "bytes": warm_bytes, "max_bytes": self.warm_max_bytes},
                 "cold": {"logical_objects": object_count, "unique_blobs": unique_blobs, "bytes": cold_bytes},
                 "root": str(self.root),
