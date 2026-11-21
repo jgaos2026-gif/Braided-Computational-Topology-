@@ -31,6 +31,69 @@ def _canonical(value: Any) -> bytes:
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
+def _check_payload_budget(value: Any, limit: int, *, max_depth: int = 32, max_items: int = 10000) -> None:
+    """Reject oversized/non-JSON payloads before allocating canonical JSON bytes.
+
+    The estimate is deliberately conservative: Unicode strings are budgeted at
+    six output bytes per code point, covering JSON escaping. This is a local
+    reference-engine guard, not a network parser or complete DoS boundary.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise SilenceMeshError("payload limit must be a positive integer")
+    seen: set[int] = set()
+    remaining = [limit]
+    items = [0]
+
+    def charge(amount: int) -> None:
+        remaining[0] -= amount
+        if remaining[0] < 0:
+            raise SilenceMeshError("payload_too_large")
+
+    def visit(item: Any, depth: int) -> None:
+        items[0] += 1
+        if items[0] > max_items:
+            raise SilenceMeshError("payload_too_complex")
+        if depth > max_depth:
+            raise SilenceMeshError("payload_too_deep")
+        if item is None:
+            charge(4)
+        elif isinstance(item, bool):
+            charge(5 if item else 4)
+        elif isinstance(item, int):
+            charge(max(1, (item.bit_length() * 30103) // 100000 + 1))
+        elif isinstance(item, float):
+            if not math.isfinite(item):
+                raise SilenceMeshError("payload contains a non-finite number")
+            charge(32)
+        elif isinstance(item, str):
+            charge(len(item) * 6 + 2)
+        elif isinstance(item, list):
+            ident = id(item)
+            if ident in seen:
+                raise SilenceMeshError("payload contains a cycle")
+            seen.add(ident)
+            charge(2 + max(0, len(item) - 1))
+            for child in item:
+                visit(child, depth + 1)
+            seen.remove(ident)
+        elif isinstance(item, dict):
+            ident = id(item)
+            if ident in seen:
+                raise SilenceMeshError("payload contains a cycle")
+            seen.add(ident)
+            charge(2 + max(0, len(item) - 1))
+            for key, child in item.items():
+                if not isinstance(key, str):
+                    raise SilenceMeshError("payload object keys must be strings")
+                charge(len(key) * 6 + 3)
+                visit(child, depth + 1)
+            seen.remove(ident)
+        else:
+            raise SilenceMeshError("payload contains a non-JSON value")
+
+    visit(value, 0)
+
+
 class Ledger:
     """Thread-safe hash chain with optional append+fsync JSONL persistence.
 
@@ -119,15 +182,19 @@ class Membrane:
     REQUIRED = {"src", "dst", "ts", "nonce", "payload", "mac"}
 
     def __init__(self, src: str, dst: str, key: bytes, ledger: Ledger,
-                 max_age: float = 30.0, nonce_cache: int = 4096):
+                 max_age: float = 30.0, nonce_cache: int = 4096,
+                 max_payload_bytes: int = 65536):
         if not src or not dst or src == dst or not isinstance(key, bytes) or len(key) < 16:
             raise SilenceMeshError("invalid membrane identity or key")
         if not _finite(max_age) or max_age <= 0:
             raise SilenceMeshError("max_age must be finite and positive")
         if isinstance(nonce_cache, bool) or not isinstance(nonce_cache, int) or nonce_cache < 1:
             raise SilenceMeshError("nonce_cache must be a positive integer")
+        if isinstance(max_payload_bytes, bool) or not isinstance(max_payload_bytes, int) or max_payload_bytes < 1:
+            raise SilenceMeshError("max_payload_bytes must be a positive integer")
         self.src, self.dst, self.key, self.ledger = src, dst, key, ledger
         self.max_age, self._cap = float(max_age), nonce_cache
+        self.max_payload_bytes = max_payload_bytes
         self._seen: dict[str, float] = {}
         self._lock = threading.RLock()
         self.rejects = 0
@@ -141,6 +208,7 @@ class Membrane:
              key: bytes | None = None) -> dict:
         if not isinstance(payload, dict):
             raise SilenceMeshError("payload must be a dictionary")
+        _check_payload_budget(payload, self.max_payload_bytes)
         ts = time.time() if now is None else now
         if not _finite(ts):
             raise SilenceMeshError("timestamp must be finite")
@@ -176,6 +244,10 @@ class Membrane:
                     return self._reject("nonce")
                 if not isinstance(env["payload"], dict):
                     return self._reject("payload")
+                try:
+                    _check_payload_budget(env["payload"], self.max_payload_bytes)
+                except SilenceMeshError as exc:
+                    return self._reject(str(exc))
                 mac = env["mac"]
                 if not isinstance(mac, str) or len(mac) != 64:
                     return self._reject("mac")
@@ -280,7 +352,7 @@ class SilenceMesh:
             for src, dst in ((a, b), (b, a)):
                 self.membranes[(src, dst)] = Membrane(
                     src, dst, self._edge_key(src, dst), self.ledger,
-                    self.max_age, self.nonce_cache)
+                    self.max_age, self.nonce_cache, self.max_payload_bytes)
             self.adj[a].add(b)
             self.adj[b].add(a)
             self.ledger.append("EDGE_ADD", {"edge": sorted((a, b))})
