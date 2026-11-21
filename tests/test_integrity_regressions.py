@@ -39,6 +39,29 @@ class IntegrityRegressionTests(unittest.TestCase):
         self.assertEqual(self.store.scan()[0]["status"], "CHANGED")
         self.assertEqual(source.read_text(encoding="utf-8"), "changed")
 
+
+    def test_rebaseline_requires_approval_and_reason(self):
+        self.store.enroll()
+        (self.root / "a.txt").write_text("changed", encoding="utf-8")
+        with self.assertRaises(PermissionError):
+            self.store.enroll()
+        with self.assertRaises(PermissionError):
+            self.store.enroll(approved=True, reason="   ")
+        self.assertEqual(json.loads(self.store.manifest_path.read_text(encoding="utf-8"))["files"]["a.txt"],
+                         __import__("hashlib").sha256(b"original").hexdigest())
+
+    def test_approved_rebaseline_preserves_history_and_reason(self):
+        self.store.enroll()
+        old_bytes = self.store.manifest_path.read_bytes()
+        (self.root / "a.txt").write_text("changed", encoding="utf-8")
+        self.store.enroll(approved=True, reason="Owner-approved software update")
+        history = list((self.state / "baseline-history").glob("*.json"))
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0].read_bytes(), old_bytes)
+        records = [json.loads(line) for line in (self.state / "evidence.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(records[-1]["event"], "BASELINE_REPLACED")
+        self.assertEqual(records[-1]["details"]["reason"], "Owner-approved software update")
+
     def test_snapshot_round_trip_contains_expected_bytes(self):
         snapshot = self.store.snapshot()
         self.assertEqual((snapshot / "a.txt").read_bytes(), b"original")
