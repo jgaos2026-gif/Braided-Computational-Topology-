@@ -1,6 +1,6 @@
 import unittest
 from bct_computer.pqc import (
-    SIGNATURE_SUITE, canonical_bytes, decapsulate, encapsulate,
+    SIGNATURE_SUITE, canonical_bytes, decapsulate, encapsulate, open_envelope, seal_for_recipient,
     generate_kem_keypair, generate_signing_keypair, self_test, sign_payload, verify_payload,
 )
 
@@ -29,16 +29,22 @@ class PostQuantumBoundaryTests(unittest.TestCase):
 
     def test_mlkem_round_trip(self):
         private, public = generate_kem_keypair()
-        encapsulated = encapsulate(public)
-        import base64
-        self.assertEqual(decapsulate(encapsulated, private), base64.b64decode(encapsulated["shared_secret"]))
+        encapsulated, original_secret = encapsulate(public)
+        self.assertEqual(decapsulate(encapsulated, private), original_secret)
 
     def test_kem_downgrade_is_rejected(self):
         private, public = generate_kem_keypair()
-        encapsulated = encapsulate(public)
+        encapsulated, _ = encapsulate(public)
         encapsulated["suite"] = "CLASSICAL-KEM"
         with self.assertRaises(ValueError):
             decapsulate(encapsulated, private)
+
+    def test_authenticated_envelope_round_trip_and_tamper_rejection(self):
+        private, public = generate_kem_keypair()
+        envelope = seal_for_recipient(public, b"secret BCT evidence", b"record-7")
+        self.assertEqual(open_envelope(private, envelope, b"record-7"), b"secret BCT evidence")
+        with self.assertRaises(Exception):
+            open_envelope(private, envelope, b"wrong-associated-data")
 
     def test_canonical_json_is_stable(self):
         self.assertEqual(canonical_bytes({"b": 2, "a": 1}), canonical_bytes({"a": 1, "b": 2}))
