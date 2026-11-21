@@ -163,13 +163,13 @@ class WorkloadGate:
             raise ValueError("task already admitted")
         if available_bytes is None:
             return {"admitted": False, "reason": "telemetry_unavailable", "task_id": task_id}
-        remaining_budget = max(0, self.budget_bytes - self.reserved_bytes)
-        host_headroom = max(0, int(available_bytes) - self.reserve_bytes)
-        remaining_capacity = min(remaining_budget, host_headroom)
-        if requested_bytes > remaining_capacity:
-            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "remaining_capacity_bytes": remaining_capacity}
+        host_cap = min(self.budget_bytes, max(0, int(available_bytes) - self.reserve_bytes))
+        # Conservative reservation: count admitted estimates until AVA calls release(),
+        # even if the OS has not yet reflected a task's allocation in available RAM.
+        if self.reserved_bytes + requested_bytes > host_cap:
+            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "effective_cap_bytes": host_cap}
         self._active[task_id] = int(requested_bytes)
-        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "remaining_capacity_bytes": remaining_capacity}
+        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "effective_cap_bytes": host_cap}
 
     def release(self, task_id: str) -> int:
         try:
