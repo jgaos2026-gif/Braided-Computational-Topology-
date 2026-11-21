@@ -141,12 +141,12 @@ The new `MemoryBraid` reference implementation:
 - persists canonical JSON objects in COLD;
 - stages candidates into unique SSD verification pockets;
 - uses three separately recorded gates;
-- uses a caller-supplied HMAC key for local manifest certification;
+- verifies an externally prepared HMAC manifest certificate and does not sign its own candidate;
 - quarantines failed candidates;
 - admits passing candidates into a bounded process-local HOT dictionary;
 - records events in a hash-chain ledger.
 
-It is not yet integrated end-to-end with AVA's model/orchestration runtime. HMAC is not an asymmetric digital signature and does not create an independent witness. Multi-process locking, external key custody, hardware-backed identity, signed manifests, and distributed witness attestation remain release gates.
+It is not yet integrated end-to-end with AVA's model/orchestration runtime. HMAC is symmetric, so a verifier holding the HMAC key can also create certificates if compromised. Separate signer/verifier custody or asymmetric signatures, multi-process locking, external key custody, hardware-backed identity, and distributed witness attestation remain release gates.
 
 ## 5. Phoenix Patrol, sectional setbacks, and Offline Trio
 
