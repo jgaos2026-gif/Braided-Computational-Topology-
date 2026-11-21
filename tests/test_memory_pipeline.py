@@ -13,6 +13,7 @@ class TestMemoryPipeline(unittest.TestCase):
             p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"fact":"x"},provenance=prov())
             self.assertTrue(r["admitted"]); self.assertEqual([g["gate"] for g in r["gates"]],["certify","verify","validate"])
             self.assertTrue(all(g["passed"] for g in r["gates"])); self.assertIn("m",p.hot)
+            self.assertTrue(p.ledger.verify()["valid"]); self.assertEqual(p.ledger.verify()["records"],3)
     def test_missing_provenance_quarantines(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"x":1},provenance={"source_id":"x"})
