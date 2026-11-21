@@ -1,6 +1,7 @@
 import unittest
 import hashlib
 import tempfile
+import zlib
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
@@ -108,6 +109,15 @@ class TestResourceGovernor(unittest.TestCase):
                 store.db.commit()
                 self.assertEqual(store.get("k"), {"safe": True})
                 self.assertTrue(store.verify()["valid"])
+
+    def test_braid_store_rejects_decompression_bomb_size(self):
+        raw = b"x" * 17
+        digest = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            with BraidStore(Path(tmp)) as store:
+                with patch("bct_computer.tier_store.MAX_OBJECT_BYTES", 16):
+                    with self.assertRaises(TierIntegrityError):
+                        store._decode(zlib.compress(raw), digest)
 
     def test_braid_store_cold_corruption_fails_verification(self):
         with tempfile.TemporaryDirectory() as tmp:
