@@ -84,7 +84,7 @@ The feature branch adds a first observe/admission layer for Windows and Linux:
 - `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.
 - `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
 
-This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements.
+This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements. See [AVA/OASIS Resource Bridge Integration](docs/AVA_OASIS_RESOURCE_BRIDGE.md) and the [Navy-relevant Edge Computing Profile](docs/NAVY_EDGE_COMPUTE_PROFILE.md) for the integration contract and deployment acceptance gates.
 
 
 ### User-scoped install (feature branch)
