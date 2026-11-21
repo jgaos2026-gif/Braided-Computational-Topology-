@@ -95,6 +95,19 @@ class SilenceMeshTests(unittest.TestCase):
         mesh.route(victim, "n1_2", now=future)
         self.assertNotIn((victim, "n1_2"), mesh._quar)
 
+    def test_quarantined_node_remains_live_on_other_edges(self):
+        mesh = SilenceMesh.grid(3, 3, reject_threshold=5)
+        victim = "n1_1"
+        mesh.nodes[victim].level = 50
+        membrane = mesh.membranes[(victim, "n1_2")]
+        for i in range(5):
+            mesh._deliver(membrane, {"src": victim, "dst": "n1_2",
+                "ts": time.time(), "nonce": f"forged-{i}", "payload": {}, "mac": "0" * 64})
+        self.assertEqual(mesh.nodes[victim].state, "ACTIVE")
+        self.assertIn((victim, "n1_2"), mesh._quar)
+        mesh.flow_step()
+        self.assertLess(mesh.nodes[victim].level, 50)
+
     def test_route_avoids_quarantined_edges(self):
         mesh = SilenceMesh.grid(2, 2)
         mesh._quar[("n0_0", "n0_1")] = time.time() + 60
