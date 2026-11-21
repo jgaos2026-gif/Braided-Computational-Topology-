@@ -51,6 +51,34 @@ class IntegrityRegressionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.restore_file(snapshot, "a.txt", approved=True)
 
+    def test_snapshot_manifest_tampering_is_rejected(self):
+        snapshot = self.store.snapshot()
+        manifest_path = snapshot / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["a.txt"] = "0" * 64
+        manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2), encoding="utf-8")
+        (snapshot / "a.txt").write_text("attacker-controlled", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "completion marker|attestation|authentication"):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+
+    def test_snapshot_attestation_is_required(self):
+        snapshot = self.store.snapshot()
+        (self.store.trust / (snapshot.name + ".attestation.json")).unlink()
+        with self.assertRaisesRegex(ValueError, "attestation"):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+
+    def test_snapshot_trust_key_loss_fails_closed(self):
+        snapshot = self.store.snapshot()
+        self.store.key_path.unlink()
+        with self.assertRaisesRegex(ValueError, "trust key"):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+
+    def test_incomplete_snapshot_is_rejected(self):
+        snapshot = self.store.snapshot()
+        (snapshot / "COMPLETE").write_text("bad", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "completion marker"):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+
     def test_restore_path_traversal_is_rejected(self):
         snapshot = self.store.snapshot()
         with self.assertRaises(ValueError):
