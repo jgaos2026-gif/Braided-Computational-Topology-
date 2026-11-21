@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from typing import Any
 from .core import HashChainLedger,atomic_write
 from .governor import sample_system
-from .memory_braid import GateRejected,MemoryBraid
+from .memory_braid import GateRejected,MemoryBraid,canonical_json_bytes,prepare_manifest
 from .linux_hardening import collect_linux_inventory
 _EVENT_LOCK=threading.RLock()
 
@@ -16,8 +16,13 @@ def run_fault_injection():
     """Corrupt an isolated SSD-stage fixture and prove it cannot enter HOT."""
     import tempfile
     with tempfile.TemporaryDirectory(prefix="bct-fault-demo-") as directory:
-        store=MemoryBraid(Path(directory)/"state",signing_key=b"bct-demo-key-"+b"x"*32,hot_max_bytes=4096)
-        store.put_cold("demo-memory",{"mission":"synthetic test fixture"},provenance={"source":"controlled fault-injection fixture"})
+        verification_key=b"bct-demo-key-"+b"x"*32
+        store=MemoryBraid(Path(directory)/"state",verification_key=verification_key,hot_max_bytes=4096)
+        value={"mission":"synthetic test fixture"}
+        provenance={"source":"controlled fault-injection fixture"}
+        manifest=prepare_manifest("demo-memory",value,provenance)
+        certificate=hmac.new(verification_key,canonical_json_bytes(manifest),hashlib.sha256).hexdigest()
+        store.put_cold("demo-memory",value,provenance=provenance,manifest=manifest,certificate=certificate)
         pid=store.stage("demo-memory"); (store.pockets/pid/"candidate.json").write_bytes(b'{"mission":"corrupted fixture"}')
         rejected=False; gates=[]
         try: store.admit_hot("demo-memory",pocket_id=pid)
@@ -60,8 +65,8 @@ class BCTRoomsHandler(BaseHTTPRequestHandler):
                   "room_contract":"all rooms read the same local runtime and evidence ledger",
                   "bct66":{"predictor_strands":54,"anchor_knots":9,"group_anchors":3,"total":66,
                     "status":"structural topology; live strand activity requires event-linked strand IDs"}}
-                secret=os.environ.get("BCT_MEMORY_SIGNING_KEY")
-                state["memory_braid"]=MemoryBraid(self.state_root/"memory-braid",signing_key=secret.encode(),ledger_path=self.state_root/"rooms-evidence.jsonl").status() if secret else {"configured":False,"status":"not configured; no memory admission claim"}
+                secret=os.environ.get("BCT_MEMORY_VERIFY_KEY")
+                state["memory_braid"]=MemoryBraid(self.state_root/"memory-braid",verification_key=secret.encode(),ledger_path=self.state_root/"rooms-evidence.jsonl").status() if secret else {"configured":False,"status":"not configured; no memory admission claim"}
                 self._json(200,state); return
             if path=="/api/linux/inventory":
                 if platform.system().lower()!="linux":
