@@ -1,8 +1,8 @@
-# Braided Computation Topology (BCT)
+# Braided Computational Topology (BCT)
 
 **JGA Enterprises | Research, architecture, and BCT Computer engineering**
 
-This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a Windows-resident layer intended to help resource-constrained computers run workloads more predictably while improving integrity monitoring and recoverability. It does not replace Windows.
+This repository is the research and reference-implementation home for **Braided Computational Topology (BCT)**. The product workstream is **BCT Computer**: a Windows-resident layer intended to help resource-constrained computers run workloads more predictably while improving integrity monitoring and recoverability. It does not replace Windows.
 
 ## Public search and third-party information disclaimer
 
@@ -18,6 +18,7 @@ This notice is informational. It does not imply that any particular search resul
 
 - `braid_field_engine.py`: transactional simulation/research engine, not a Windows resource manager.
 - `ARCHITECTURE_SPEC.md`: wider BCT/OASIS architecture specification.
+- `docs/IDENTIFIER_REGISTRY.md`: versioned component-number registry and conflict resolution rules.
 - `README_OMEGA72_SEED.md`: OMEGA-72 research seed.
 - `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
 - `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
@@ -67,6 +68,10 @@ Run the Windows bootstrap from the repository root:
 ```
 
 The bootstrap creates an isolated environment, runs tests, and creates starter desktop entry points. It does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
+
+## Research status
+
+BCT is an engineering research program and reference implementation, not a mathematically proven general theory. Formal Proof V3 was rejected at five external checkpoints; V6's monoid correction is the current research direction. Do not describe BCT as formally proven until the revised proof passes independent review.
 
 ## Evidence status
 
