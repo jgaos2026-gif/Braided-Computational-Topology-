@@ -1,141 +1,144 @@
-# Braided Computation Topology (BCT)
+# Braided Computation Topology (BCT) / BCT Computer
 
 **JGA Enterprises | Research, architecture, and BCT Computer engineering**
 
-This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. The product workstream is **BCT Computer**: a cross-platform, user-mode reference runtime for supported Windows and Linux hosts. It is intended to improve observability, AVA-owned workload admission, data integrity, controlled recovery, and evidence quality. It does not replace either operating system or its kernel.
+This repository is the research and reference-implementation home for **Braided Computation Topology (BCT)**. **BCT Computer** is a cross-platform, user-mode reference runtime for supported Windows and Linux hosts. It is intended to improve host observability, AVA-owned workload admission, integrity monitoring, controlled recovery, and evidence quality. It does not replace either operating system or its kernel.
 
-## Public search and third-party information disclaimer
+## Repository map
 
-Search engines and AI-generated search summaries (including Google AI Overviews) may display information about BCT, JGA Enterprises, its projects, or related technologies that is incomplete, outdated, inferred, or inaccurate. Search results can combine this repository with third-party material and may not reflect the current state of the code, architecture, testing, deployment, ownership, or project status.
+- `braid_field_engine.py`: transactional simulation/research engine, not a host resource manager.
+- `ARCHITECTURE_SPEC.md`, `README_OMEGA72_SEED.md`: broader BCT/OASIS research and architecture material.
+- `bct_computer/core.py`: enrolled-directory integrity manifests, hash-chain evidence, quarantine copies, snapshots, and operator-approved file restore.
+- `bct_computer/governor.py`: read-only Windows/Linux host telemetry, pressure recommendations, and AVA-owned workload admission budgets.
+- `bct_computer/tier_store.py`: bounded HOT/WARM/COLD storage API for AVA-owned reconstructible values.
+- `bct_computer/memory_braid.py`: stricter AVA memory pipeline: COLD persistence, SSD verification pockets, distinct certify/verify/validate gates, fail-closed HOT RAM admission, quarantine, and ledger events.
+- `bct_computer/linux_hardening.py`: read-only Linux package/service/socket inventory, explicit-policy compliance assessment, and non-executing dependency-review plans.
+- `bct_computer/rooms_api.py` and `web/`: local API and initial three-room browser console.
+- `windows/` and `linux/`: user-scoped developer and Resource Governor installers.
+- `tests/`: unit and adversarial regression tests.
+- `vercel.json`: static frontend deployment configuration.
 
-**Do not treat a search result, AI-generated summary, snippet, ranking, or third-party description as an authoritative statement by JGA Enterprises or as technical validation, certification, endorsement, funding approval, or government recognition.** AI-generated summaries can contain errors and may change without notice.
+## Core boundaries
 
-For the current project description and evidence status, consult the dated documentation and source code in this repository. Where information conflicts, verify against the relevant source, commit history, release notes, and documented test results. Claims about performance, security, recovery, compatibility, or readiness should be treated as unverified unless the repository identifies the specific test method, environment, results, and limitations.
+BCT Computer runs in user mode. The host OS retains kernel, scheduling, paging, driver, and platform-security authority. The current Resource Governor observes host telemetry and manages only explicitly AVA-owned workload budgets/caches. It does not impose global memory ceilings, reclaim memory from unrelated processes, or control the OS memory manager.
 
-This notice is informational. It does not imply that any particular search result is wrong; it explains that external search content is not controlled or maintained by this project.
+The enrolled-directory integrity prototype hashes only explicitly enrolled roots. Quarantine currently preserves an evidence copy; it does not isolate the original file. Restore requires explicit operator approval. The local hash chain detects ordinary record edits when its trusted head is retained, but it is not independently signed and does not defeat a privileged attacker who can rewrite the full ledger.
 
-## Repository contents
+## AVA memory braid
 
-- `braid_field_engine.py`: transactional simulation/research engine, not a Windows resource manager.
-- `ARCHITECTURE_SPEC.md`: wider BCT/OASIS architecture specification.
-- `README_OMEGA72_SEED.md`: OMEGA-72 research seed.
-- `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
-- `bct_computer/tier_store.py`: explicit AVA-owned HOT/WARM/COLD storage with bounded RAM and SSD caches plus content-addressed COLD objects. It is not a transparent system-wide memory manager and does not encrypt stored values.\n- `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
-- `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
-- `tests/`: deterministic unit tests for the reference runtime.
+The authoritative pipeline is:
 
-## Product boundary
+**AVA selects → stitch into braid → verification pockets → SSD staging → Möbius loop (certify, verify, validate) → HOT RAM**
 
-BCT Computer runs in user mode on supported Windows and Linux hosts. The host OS retains kernel, scheduling, paging, driver, and platform-security authority. The current Resource Governor observes host telemetry and manages only explicitly AVA-owned workload budgets/caches; it does not impose global memory ceilings or control unrelated processes.
-
-The initial reference runtime observes state, hashes only explicitly enrolled folders, records timestamped hash-chained events, copies suspicious content into quarantine evidence, and restores only from a verified snapshot after explicit operator approval. It does not silently delete or overwrite user files, disable Microsoft Defender, or expose a network listener.
-
-## Memory braid
-
-| Tier | Backing | Role |
-|---|---|---|
-The authoritative AVA memory flow is: **AVA selects → stitch into braid → verification pockets → SSD staging → Möbius loop (certify, verify, validate) → HOT RAM**. Only all-three-gates-passed memory may enter HOT. AVA governs retention and return to COLD, while policy enforces the boundary. COLD retrieval re-enters the same pipeline. `MemoryBraid` is the initial local implementation; it is not yet end-to-end integrated with AVA's model/orchestration runtime.
-
-- **HOT:** verified active memory in RAM.
+- **HOT:** verified active memory resident in RAM.
 - **WARM:** SSD staging and verification-pocket working set. Candidate WARM data is not trusted active memory.
-- **COLD:** persistent long-term content-addressed memory and provenance.
+- **COLD:** persistent long-term content-addressed memory with provenance.
 
-SSD is not equivalent to RAM and cannot make an arbitrary large model fit into 8 GB. Performance claims require same-machine, same-workload comparisons.
+All three gates must pass before HOT admission. Failed candidates are quarantined and recorded. AVA is intended to decide what to load, retain, stage, or return to COLD; policy enforces the boundary. COLD retrieval re-enters the same pipeline.
 
-## Security and recovery rules
+The current `MemoryBraid` implementation uses a caller-supplied HMAC key for its certify gate. This is not an independent digital signature, independent witness, or full AVA model/orchestration integration. The existing `tier_store.BraidStore` remains a separate bounded storage API; it must not be confused with the stricter gate-controlled admission path.
 
-- No trust promotion based on a single self-reported status.
-- No recovery from a source that has not passed integrity verification.
-- Preserve the last known-good checkpoint and all incident evidence.
-- Three copies checked by one process are not an independent quorum.
-- A second folder or partition on the same SSD is not an independent backup.
-- Human approval is required before restoring protected files.
+SSD is not equivalent to RAM and cannot make an arbitrary large model fit into 8 GB. Performance improvement requires same-machine, same-workload measurement.
 
-## Quick start\n\nFor the current Windows and Linux AVA / BCT install sequence, use [the 2026-11-21 install runbook](docs/INSTALL_RUNBOOK_2026-11-21.md).
+## Three rooms
 
-Python 3.10+ is recommended. Core integrity functions use the standard library.
+All rooms read the same local runtime and evidence stream.
 
+1. **Control Room:** host telemetry, platform identity, memory pressure, and disclosed authority boundaries.
+2. **Proof Room:** local hash-chain evidence, event history, and an isolated corruption test that checks failed memory verification, quarantine, and blocked HOT admission.
+3. **Braid Room:** BCT-66 structural view: 54 predictor strands, 9 anchor knots, and 3 group anchors.
+
+The current Braid Room is a structural map, not a live hardware wiring diagram. Live per-strand activity is not claimed until backend events carry actual strand identifiers. The current Proof Room's local hash-chain validity is not an independent witness or penetration-test result. Missing API data is displayed as disconnected, not fabricated.
+
+### Start the local API
+
+From the repository root:
+
+```bash
+python -m bct_computer.rooms_api
+```
+
+The API binds to `127.0.0.1:8765` by default. Keep it on loopback.
+
+### Serve the static dashboard
+
+In a second terminal:
+
+```bash
+python -m http.server 8080 --directory web
+```
+
+Open `http://127.0.0.1:8080`. Allowlist that exact origin on the API host:
+
+Windows PowerShell:
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+$env:BCT_ALLOWED_ORIGINS = "http://127.0.0.1:8080"
+```
+
+Linux:
+```bash
+export BCT_ALLOWED_ORIGINS="http://127.0.0.1:8080"
+```
+
+Restart the API after changing environment variables.
+
+### Run the isolated corruption test
+
+```bash
+python -m bct_computer.rooms_api --fault-demo
+```
+
+For the interactive Proof Room button, also set `BCT_ENABLE_DEMO_INJECTION=1` and a long random `BCT_CONTROL_TOKEN` in the API process environment. Enter that token only in the local dashboard when running the test. The test uses a temporary fixture and does not touch enrolled user files. Do not bind the API to a network interface or expose it remotely without a separate security review.
+
+## Linux Navy hardening profile
+
+The Navy FY-27 SBIR topic discussed for this work is **DON27BZ02-NV010, Automated Hardening for Cyber Secure Operating Systems**.
+
+The current Linux module provides:
+- package inventory through dpkg or rpm;
+- enabled systemd unit-file inventory;
+- listening socket inventory through `ss`;
+- explicit policy checks for required packages/services, prohibited enabled services, and allowed listening ports;
+- a transparent, policy-specific compliance score;
+- a review plan for explicitly named candidate packages/services.
+
+It does **not** automatically remove packages, disable services, infer mission necessity, harden every OS control, or run a penetration test. Package removal and service disabling remain non-executing recommendations pending mission dependency analysis, package-manager simulation, operator authorization, rollback, and mission functional regression. The policy score is not a universal security score.
+
+See [the Navy demonstration matrix](docs/NAVY_DON27BZ02_NV010_DEMO_MATRIX.md) for requirement mapping, room-by-room demonstration, and gaps.
+
+## Quick start and tests
+
+Python 3.10+ is required. The core runtime uses the standard library.
+
+```bash
 python -m unittest discover -s tests -v
 python -m bct_computer.cli --help
 python -m bct_computer.rooms_api --fault-demo
 ```
 
-Run the Windows bootstrap from the repository root:
+Run the Windows user-scoped installer with `windows/Install-AVA-ResourceGovernor.ps1` and the Linux installer with `linux/install-ava-resource-governor.sh`. These installers do not install kernel modules or claim OS-level memory enforcement.
 
-```powershell
-.\windows\Install-BCTComputer.ps1
-```
+GitHub Actions is configured to run the test suite on Linux and Windows with Python 3.12 and 3.14, plus the isolated fault-injection check and frontend/config syntax validation. A workflow result is required before describing this branch's CI as passing.
 
-The bootstrap creates an isolated environment, runs tests, and creates starter desktop entry points. It does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
+## Vercel
 
-## Evidence status
+The repository includes `vercel.json` and a static frontend in `web/`. Connect this GitHub repository to Vercel and deploy the repository root; Vercel serves the `web/` output directory. The hosted static frontend defaults to a browser connection to `http://127.0.0.1:8765`. The machine running the local API must allowlist the exact deployed Vercel origin in `BCT_ALLOWED_ORIGINS`.
 
-This is an engineering reference implementation, not a certified security product. The tests cover only the behavior represented in the test suite. No claim of “no freezes,” “no hackers,” or zero data loss is made. Those outcomes require threat modeling, Windows integration, adversarial testing, independent review, and measured baseline comparisons.
+Vercel hosts the dashboard only. It does not host or replace the local BCT runtime, and a public dashboard is not a secure remote control plane. No Vercel project connection, deployment URL, or production deployment is claimed until independently verified.
 
-See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the integrated architecture. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
+## Navy and operational-use boundary
 
+This repository is an engineering reference implementation, not a certified security product. It is not approved for classified, CUI, weapons, navigation, safety-of-life, operational technology, or mission-critical networks. No Navy endorsement, SBIR award, ATO, certification, or operational acceptance is implied.
 
-## AVA Resource Governor (cross-platform prototype)
+Do not claim “hacker-proof,” “no freezes,” “zero data loss,” autonomous system-wide self-healing, or a security score without the specific threat model, platform, test method, raw evidence, denominator, failures, and limitations that support that claim. Windows results do not prove Linux behavior. Unit tests and controlled corruption tests are not penetration tests.
 
-The main branch includes a first observe/admission layer for Windows and Linux:
-- `python -m bct_computer.cli governor sample` for a read-only host sample.
-- `python -m bct_computer.cli governor recommend` for pressure recommendations.
-- `python -m bct_computer.cli governor profile` for conservative host-sized AVA budgets.
-- `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.\n- `python -m bct_computer.cli watchdog --interval 5 --scans 12` for AVA Watchdog / Phoenix Patrol, including Braid verification and bounded event logging.\n- `bct_computer.ironlink3.IronLink3` for allowlisted, authenticated in-process AVA control messages.
-- `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
+## Key engineering documents
 
-This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements. See [Watchdog / IronLink 3](docs/WATCHDOG_IRONLINK3.md) for command-boundary and recovery limits. See [AVA/OASIS Resource Bridge Integration](docs/AVA_OASIS_RESOURCE_BRIDGE.md) and the [Navy-relevant Edge Computing Profile](docs/NAVY_EDGE_COMPUTE_PROFILE.md) for the integration contract and deployment acceptance gates.
-
-
-### User-scoped install (feature branch)
-
-Windows PowerShell:
-
-```powershell
-.\windows\Install-AVA-ResourceGovernor.ps1
-& "$env:LOCALAPPDATA\JGA\BCTComputer\Governor\bct-governor.cmd" governor recommend
-```
-
-Linux:
-
-```bash
-bash linux/install-ava-resource-governor.sh
-"$HOME/.local/share/jga/bct-computer/governor/bct-governor" governor recommend
-```
-
-Both installers create a user-level virtual environment, run the repository tests before staging code, and do not require administrator/root access. They do not register services, install kernel modules, alter Defender, or modify global PATH. Existing application code directories are not overwritten.
-
-
-## BCT Computer three-room runtime (reference increment)
-
-Run the read-only local console:
-
-\`\`\`powershell
-python -m bct_computer.rooms_server --port 8765
-\`\`\`
-
-Open \`http://127.0.0.1:8765\`. The Control, Proof, and Braid rooms share one local state response. The dashboard does not execute privileged controls. The 66-strand drawing is a static topology reference; live strand-level flow is not yet implemented.
-
-The AVA memory admission reference pipeline is available in \`bct_computer.memory_pipeline\`. It stages candidates in SSD verification pockets, runs certify/verify/validate gates, quarantines any failed candidate, and admits only all-gates-passed candidates to its process-local HOT dictionary. Its certify gate currently checks provenance completeness, not digital signatures or an independent witness.
-
-Linux inventory and profile assessment are available in \`bct_computer.linux_inventory\`. Assessment is read-only and its score is profile alignment, not a security score. It never automatically removes packages or disables services.
-
-See [Three-Room Implementation and Evidence Status](docs/BCT_THREE_ROOM_IMPLEMENTATION_STATUS.md) for exact capability boundaries and remaining work.
-
-## Supabase evidence mirror
-
-Apply \`supabase/migrations/20261121_bct_events.sql\` in the Supabase SQL editor. Set \`SUPABASE_URL\` and \`SUPABASE_SERVICE_ROLE_KEY\` only in the trusted local/server environment, then run:
-
-\`\`\`powershell
-python -m bct_computer.supabase_sync --ledger "$env:LOCALAPPDATA\\JGA\\BCTComputer\\state\\evidence.jsonl"
-\`\`\`
-
-Never put the service-role key in browser code, GitHub, or a committed \`.env\` file. Supabase sync is an evidence mirror, not independent witnessing.
-
-
-## Repository state correction (2026-11-21)
-
-The current implementation entry points are `bct_computer.rooms_api`, `bct_computer.memory_braid`, and `bct_computer.linux_hardening`. Earlier draft references to `rooms_server`, `memory_pipeline`, `linux_inventory`, and a Supabase evidence mirror are not authoritative for this branch. Use the implementation and claims register linked above.
+- [Integrated Three-Room, Phoenix, Offline Trio, and AVA Architecture](docs/BCT_INTEGRATED_THREE_ROOM_PHOENIX_TRIO_AVA_2026-11-21.md)
+- [BCT Computer Next-Generation Specification](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md)
+- [BCT Computer Roadmap](docs/BCT_COMPUTER_ROADMAP.md)
+- [Claims and Validation Register](docs/CLAIMS_AND_VALIDATION.md)
+- [Navy DON27BZ02-NV010 Demonstration Matrix](docs/NAVY_DON27BZ02_NV010_DEMO_MATRIX.md)
+- [Three-Room Implementation and Vercel](docs/THREE_ROOM_IMPLEMENTATION_AND_VERCEL.md)
+- [Navy Edge Compute Profile](docs/NAVY_EDGE_COMPUTE_PROFILE.md)
+- [Install Runbook](docs/INSTALL_RUNBOOK_2026-11-21.md)
