@@ -110,30 +110,64 @@ For every result, capture:
 
 Do not claim zero data loss, millisecond recovery, or a 99.9% rate outside the demonstrated conditions. The integrated Linux build must be tested separately; Windows results do not automatically validate Linux.
 
-## 8. HOT/WARM/COLD resource management
+## 8. BCT stitched memory braid and verification pipeline
 
-- **HOT:** bounded active working set/cache in RAM.
-- **WARM:** staged dependencies, indexes, and intermediate data on SSD.
-- **COLD:** persistent content-addressed objects, manifests, snapshots, and recovery history on SSD and/or independent protected media.
+**This is the authoritative BCT memory architecture. Do not replace it with a generic three-tier cache description.**
 
-The Resource Governor measures pressure and applies only scoped, policy-authorized actions to BCT-owned or explicitly enrolled workloads. SSD staging is not RAM. Do not claim system-wide memory reclamation or guaranteed elimination of freezes without measured OS-specific implementation and workload testing.
+Memory is stitched into the computational braid and organized into verification pockets. A memory item is not admitted to active RAM merely because it was retrieved or staged.
 
-Required benchmarks: peak/average RAM, commit/paging, CPU, disk I/O/latency, application responsiveness, deadline misses, scan overhead, recovery overhead, and failure behavior under memory pressure. Compare same hardware, OS, workload, and duration.
+### Memory flow
 
-## 9. AVA Digital Organism
+1. **AVA selects:** AVA's intelligence evaluates the current task, context, relevance, recency, dependencies, and resource budget to decide what memory should be retrieved next, retained, staged, or returned to cold storage. These are governed memory-management decisions, not arbitrary model guesses.
+2. **Stitch into the braid:** Selected memory is represented and linked within the BCT memory braid, preserving its identity, provenance, relationships, version, and integrity metadata.
+3. **Load verification pockets:** The stitched memory is placed into designated verification pockets. Pockets preserve boundaries between candidate, verified, conflicting, stale, and rejected memory.
+4. **Stage on SSD:** The verification pockets are staged on SSD for the verification pipeline. SSD staging is an intermediate persistence and processing step, not active RAM.
+5. **Möbius verification loop:** The staged memory traverses the Möbius loop through three distinct gates: **certify, verify, validate**. Each gate must produce its own recorded result. The loop must detect mutation, provenance failure, schema/relationship inconsistency, stale or conflicting state, and failed policy checks. A failed gate rejects or quarantines the candidate; it must not proceed to active RAM.
+6. **Admit to RAM:** Only memory that passes all three gates and the admission policy may be loaded into HOT active RAM. The admission record links to the pocket, source, content identity, and all three gate results.
+7. **Manage and return:** AVA continuously evaluates what should remain active, what should move to WARM staging, and what should be returned to COLD storage. Eviction from RAM does not mean deletion; it returns the memory through the governed braid/storage path with its integrity and provenance preserved.
 
-AVA is the intelligence and orchestration layer within the BCT/OASIS environment, not an unrestricted administrator and not a substitute for independent verification.
+### Memory tiers
 
-- SB688 integrity controls protect memory records, provenance, and governed state transitions.
-- HOT/WARM/COLD memory follows explicit tiering and bounded resource policy.
-- Memory records distinguish verified facts, source-backed observations, inference, unknowns, conflicts, and superseded information.
-- Each significant answer/action can expose source provenance, retrieved memory references, inference status, authorization decision, tool request, and observed result.
-- AVA must not silently promote inference to fact, rewrite its own trust policy, authorize its own privilege escalation, or self-certify recovery.
-- When evidence is missing, stale, or contradictory, AVA reports uncertainty and blocks actions requiring stronger assurance.
-- Model changes are versioned and evaluated; model output remains untrusted input until checked against policy and evidence.
-- Human approval remains required for consequential actions unless a narrowly scoped, tested policy explicitly authorizes automation.
+- **HOT:** verified, admitted active memory resident in RAM and available for current reasoning/work.
+- **WARM:** SSD-resident staging and verification-pocket working set for memory being prepared, transitioned, or retained for near-term use. Candidate WARM data is not trusted active memory until it passes the three Möbius gates.
+- **COLD:** persistent long-term memory/archive storage. Cold memory retains its identity, provenance, relationships, and integrity metadata; retrieval from COLD must re-enter the stitched-pocket and three-gate admission pipeline before becoming HOT.
 
-The goal is strong resistance to memory corruption, unsupported assertions, and untracked behavioral drift. Do not promise that any language model can never hallucinate.
+### AVA memory intelligence
+
+AVA is responsible for deciding what to load next, what to keep HOT, what to stage WARM, and what to return to COLD. Decisions should consider task relevance, dependency closure, freshness, access patterns, memory budget, and mission/application priority. AVA may propose memory movement, but the memory governor and SB688 admission policy enforce bounds and verify the operation. AVA cannot bypass the pockets or Möbius gates, certify its own candidate, or promote unverified content directly into RAM.
+
+### Required proof and performance measurements
+
+Record for each memory movement: memory identity, source tier, destination tier, pocket identity, provenance, content digest, timestamps, AVA selection rationale/category, policy decision, certify result, verify result, validate result, admission/eviction outcome, and resource cost.
+
+Benchmark:
+- pocket throughput and queue depth;
+- latency for each of the three gates and total time-to-RAM;
+- integrity failures detected at each gate;
+- false rejection and missed-corruption rates;
+- RAM footprint and active working-set size;
+- SSD read/write volume, IOPS, latency, and endurance impact;
+- cold retrieval latency;
+- memory pressure, paging, application responsiveness, and deadline misses;
+- behavior under interrupted writes, power loss, corrupted pockets, stale metadata, and unavailable verification services.
+
+Do not describe this as ordinary caching. Do not claim the three-gate process is effective until each gate, its independence, failure behavior, and end-to-end admission path are implemented and tested.
+
+## 9. AVA Digital Organism and memory intelligence
+
+AVA is the intelligence and orchestration layer within BCT/OASIS. Her memory intelligence manages the stitched memory braid using the HOT/WARM/COLD pipeline and verification pockets described above.
+
+- AVA determines what memory is needed next, what should remain active in HOT RAM, what should be staged in WARM SSD pockets, and what should be returned to COLD storage.
+- Memory retrieval follows: select → stitch into braid → load verification pockets → SSD staging → Möbius certify/verify/validate gates → admit to RAM.
+- Memory demotion follows governed retention and eviction rules while preserving identity, provenance, relationships, and integrity evidence.
+- AVA distinguishes verified facts, source-backed observations, inferences, unknowns, conflicts, stale records, and superseded information.
+- AVA can explain why a memory was selected, retained, demoted, or rejected. Significant decisions are recorded for audit.
+- SB688 protects memory identity and integrity; admission controls prevent unverified memory from becoming trusted active context.
+- AVA cannot bypass verification, rewrite trust policy, authorize its own privilege escalation, or self-certify memory admission or recovery.
+- Model output is a candidate input, not trusted memory. It must be source-checked, classified, and passed through the same governed admission pipeline before persistence or trusted reuse.
+- If evidence is missing, stale, or contradictory, AVA reports uncertainty and does not silently promote an inference to fact.
+
+The objective is to reduce memory corruption, unsupported assertions, and untracked behavioral drift through verifiable data provenance and controlled memory admission. This architecture does not justify a claim that a language model can never hallucinate; it provides enforceable boundaries around what AVA may treat as verified memory and how that memory enters active reasoning.
 
 ## 10. Linux and mission-system adaptation
 
