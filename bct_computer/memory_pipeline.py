@@ -1,0 +1,111 @@
+"""Fail-closed AVA memory admission: SSD pocket -> certify -> verify -> validate -> HOT."""
+from __future__ import annotations
+import hashlib, json, os, tempfile, uuid, time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+class AdmissionRejected(RuntimeError):
+    def __init__(self, gate: str, reason: str):
+        super().__init__(f"{gate}: {reason}"); self.gate, self.reason = gate, reason
+
+def canonical_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data); stream.flush(); os.fsync(stream.fileno())
+        os.replace(temp, path)
+        if os.name == "posix":
+            dfd = os.open(path.parent, os.O_RDONLY)
+            try: os.fsync(dfd)
+            finally: os.close(dfd)
+    except Exception:
+        try: os.unlink(temp)
+        except OSError: pass
+        raise
+
+class MemoryBraidPipeline:
+    """Candidate memory is never placed in HOT until all three gates pass.
+    certify checks provenance completeness, not cryptographic signatures or witnesses.
+    verify checks content identity; validate checks schema, freshness, dependencies.
+    """
+    def __init__(self, root: Path, *, max_age_seconds: int = 31536000, clock: Callable[[], float] = time.time):
+        if max_age_seconds < 1: raise ValueError("max_age_seconds must be positive")
+        self.root=Path(root).expanduser().resolve()
+        self.warm,self.cold,self.quarantine=(self.root/n for n in ("warm_pockets","cold","quarantine"))
+        for d in (self.warm,self.cold,self.quarantine): d.mkdir(parents=True,exist_ok=True,mode=0o700)
+        self.max_age_seconds,self.clock=max_age_seconds,clock
+        self.hot: dict[str,dict[str,Any]]={}; self.events:list[dict[str,Any]]=[]
+
+    def _gate(self,name:str,passed:bool,reason:str,digest:str)->dict[str,Any]:
+        event={"gate":name,"passed":bool(passed),"reason":reason,"sha256":digest,
+               "timestamp_utc":datetime.now(timezone.utc).isoformat()}
+        self.events.append(event); return event
+
+    def admit(self,*,memory_id:str,payload:dict[str,Any],provenance:dict[str,Any],
+              expected_sha256:str|None=None,dependencies:list[str]|None=None)->dict[str,Any]:
+        if not isinstance(memory_id,str) or not memory_id or len(memory_id)>256: raise ValueError("invalid memory_id")
+        if not isinstance(payload,dict) or not isinstance(provenance,dict): raise ValueError("payload and provenance must be objects")
+        dependencies=[] if dependencies is None else dependencies
+        if not isinstance(dependencies,list) or any(not isinstance(x,str) or not x for x in dependencies):
+            raise ValueError("dependencies must be non-empty strings")
+        digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(); pocket_id=uuid.uuid4().hex
+        envelope={"memory_id":memory_id,"payload":payload,"provenance":provenance,"dependencies":dependencies,
+                  "sha256":digest,"pocket_id":pocket_id}
+        pocket=self.warm/(pocket_id+".json"); _atomic_write(pocket,canonical_bytes(envelope))
+        gates=[self._certify(provenance,digest),self._verify(pocket,digest,expected_sha256),
+               self._validate(payload,provenance,dependencies)]
+        result={"memory_id":memory_id,"pocket_id":pocket_id,"sha256":digest,"gates":gates,
+                "admitted":all(g["passed"] for g in gates)}
+        if not result["admitted"]:
+            failed=next(g for g in gates if not g["passed"]); target=self.quarantine/(pocket_id+".json")
+            os.replace(pocket,target)
+            result.update({"state":"QUARANTINED","failed_gate":failed["gate"],"reason":failed["reason"],
+                           "quarantine_path":str(target)})
+            return result
+        cold_path=self.cold/(digest+".json")
+        if not cold_path.exists(): _atomic_write(cold_path,canonical_bytes(envelope))
+        self.hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
+                             "dependencies":dependencies,"pocket_id":pocket_id}
+        result.update({"state":"HOT","cold_path":str(cold_path)}); return result
+
+    def _certify(self,provenance:dict[str,Any],digest:str)->dict[str,Any]:
+        required=("source_id","source_type","captured_at","authority_id","policy_id")
+        missing=[k for k in required if not isinstance(provenance.get(k),str) or not provenance[k].strip()]
+        return self._gate("certify",not missing,"provenance metadata complete" if not missing else "missing: "+",".join(missing),digest)
+
+    def _verify(self,pocket:Path,digest:str,expected:str|None)->dict[str,Any]:
+        try:
+            envelope=json.loads(pocket.read_text(encoding="utf-8"))
+            actual=hashlib.sha256(canonical_bytes(envelope["payload"])).hexdigest()
+            passed=actual==digest and envelope.get("sha256")==digest and (expected is None or expected==actual)
+            reason="content digest matches" if passed else "content digest mismatch"
+        except (OSError,ValueError,KeyError,TypeError): passed,reason=False,"staged pocket unreadable or malformed"
+        return self._gate("verify",passed,reason,digest)
+
+    def _validate(self,payload:dict[str,Any],provenance:dict[str,Any],dependencies:list[str])->dict[str,Any]:
+        try:
+            captured=datetime.fromisoformat(provenance["captured_at"].replace("Z","+00:00"))
+            age=self.clock()-captured.timestamp() if captured.tzinfo else float("inf")
+            fresh=-300<=age<=self.max_age_seconds
+        except (KeyError,TypeError,ValueError): fresh=False
+        passed=isinstance(payload,dict) and fresh and len(dependencies)==len(set(dependencies))
+        reason="schema, freshness, dependency checks passed" if passed else "schema, freshness, or dependency check failed"
+        return self._gate("validate",passed,reason,hashlib.sha256(canonical_bytes(payload)).hexdigest())
+
+    def retrieve_cold(self,memory_id:str,digest:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
+        envelope=json.loads((self.cold/(digest+".json")).read_text(encoding="utf-8"))
+        if envelope.get("memory_id")!=memory_id or envelope.get("sha256")!=digest:
+            raise AdmissionRejected("verify","cold identity mismatch")
+        return self.admit(memory_id=memory_id,payload=envelope["payload"],provenance=provenance,
+                          expected_sha256=digest,dependencies=dependencies or envelope.get("dependencies",[]))
+
+    def demote(self,memory_id:str)->bool: return self.hot.pop(memory_id,None) is not None
+    def status(self)->dict[str,int]:
+        return {"hot_items":len(self.hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
+                "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
+                "gate_events":len(self.events)}

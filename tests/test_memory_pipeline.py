@@ -1,0 +1,35 @@
+import tempfile, unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from bct_computer.memory_pipeline import MemoryBraidPipeline
+
+def prov():
+    return {"source_id":"source","source_type":"record","captured_at":datetime.now(timezone.utc).isoformat(),
+            "authority_id":"operator","policy_id":"memory-v1"}
+
+class TestMemoryPipeline(unittest.TestCase):
+    def test_three_gates_required_before_hot(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"fact":"x"},provenance=prov())
+            self.assertTrue(r["admitted"]); self.assertEqual([g["gate"] for g in r["gates"]],["certify","verify","validate"])
+            self.assertTrue(all(g["passed"] for g in r["gates"])); self.assertIn("m",p.hot)
+    def test_missing_provenance_quarantines(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"x":1},provenance={"source_id":"x"})
+            self.assertFalse(r["admitted"]); self.assertEqual(r["failed_gate"],"certify"); self.assertNotIn("m",p.hot)
+    def test_bad_digest_never_reaches_hot(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"x":1},provenance=prov(),expected_sha256="0"*64)
+            self.assertEqual(r["failed_gate"],"verify"); self.assertNotIn("m",p.hot)
+    def test_stale_memory_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d),max_age_seconds=10)
+            old={"source_id":"s","source_type":"record","captured_at":"2000-01-01T00:00:00+00:00","authority_id":"a","policy_id":"p"}
+            r=p.admit(memory_id="m",payload={"x":1},provenance=old); self.assertEqual(r["failed_gate"],"validate")
+    def test_cold_retrieval_reenters_all_gates(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d)); first=p.admit(memory_id="m",payload={"x":1},provenance=prov())
+            self.assertTrue(p.demote("m")); self.assertEqual(len(p.hot),0)
+            second=p.retrieve_cold("m",first["sha256"],provenance=prov())
+            self.assertTrue(second["admitted"]); self.assertEqual(len(second["gates"]),3)
+if __name__=="__main__": unittest.main()

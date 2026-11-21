@@ -104,3 +104,30 @@ bash linux/install-ava-resource-governor.sh
 ```
 
 Both installers create a user-level virtual environment, run the repository tests before staging code, and do not require administrator/root access. They do not register services, install kernel modules, alter Defender, or modify global PATH. Existing application code directories are not overwritten.
+
+
+## BCT Computer three-room runtime (reference increment)
+
+Run the read-only local console:
+
+\`\`\`powershell
+python -m bct_computer.rooms_server --port 8765
+\`\`\`
+
+Open \`http://127.0.0.1:8765\`. The Control, Proof, and Braid rooms share one local state response. The dashboard does not execute privileged controls. The 66-strand drawing is a static topology reference; live strand-level flow is not yet implemented.
+
+The AVA memory admission reference pipeline is available in \`bct_computer.memory_pipeline\`. It stages candidates in SSD verification pockets, runs certify/verify/validate gates, quarantines any failed candidate, and admits only all-gates-passed candidates to its process-local HOT dictionary. Its certify gate currently checks provenance completeness, not digital signatures or an independent witness.
+
+Linux inventory and profile assessment are available in \`bct_computer.linux_inventory\`. Assessment is read-only and its score is profile alignment, not a security score. It never automatically removes packages or disables services.
+
+See [Three-Room Implementation and Evidence Status](docs/BCT_THREE_ROOM_IMPLEMENTATION_STATUS.md) for exact capability boundaries and remaining work.
+
+## Supabase evidence mirror
+
+Apply \`supabase/migrations/20261121_bct_events.sql\` in the Supabase SQL editor. Set \`SUPABASE_URL\` and \`SUPABASE_SERVICE_ROLE_KEY\` only in the trusted local/server environment, then run:
+
+\`\`\`powershell
+python -m bct_computer.supabase_sync --ledger "$env:LOCALAPPDATA\\JGA\\BCTComputer\\state\\evidence.jsonl"
+\`\`\`
+
+Never put the service-role key in browser code, GitHub, or a committed \`.env\` file. Supabase sync is an evidence mirror, not independent witnessing.

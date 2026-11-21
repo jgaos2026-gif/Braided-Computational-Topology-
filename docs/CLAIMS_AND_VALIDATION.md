@@ -32,3 +32,12 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 - Do not claim performance improvement without same-machine, same-workload repeated comparisons.
 
 Use precise language: “prototype,” “designed to,” and “measured in this environment.” Never present roadmap work as implemented or claim unhackable, no freezes, or zero data loss.
+
+
+## 2026-11-21 implementation increment
+
+- AVA memory candidate pipeline: implemented as a local reference; certification currently checks metadata completeness only, not cryptographic signatures.
+- Three-room dashboard: implemented as a read-only loopback UI; 66-strand topology is static, not live strand-level telemetry.
+- Linux package/service inventory: implemented read-only; profile score is not a security score and no removal is performed.
+- Supabase evidence mirror: code and SQL migration added; live credentials, schema application, and remote sync remain unverified.
+- GitHub Actions: expanded to Windows/Linux and Python 3.12/3.14 matrix; actual workflow result must be checked after commit.
