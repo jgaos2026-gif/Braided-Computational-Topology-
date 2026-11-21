@@ -40,9 +40,14 @@ New-Item -ItemType Directory -Path $AppRoot | Out-Null
 Copy-Item $PackageSource (Join-Path $AppRoot 'bct_computer') -Recurse
 
 $Launcher = Join-Path $InstallRoot 'bct-governor.cmd'
-$LauncherText = "@echo off`r`npushd `"%~dp0app`"`r`n`"%~dp0.venv\Scripts\python.exe`" -m bct_computer.cli %*`r`nset RC=%ERRORLEVEL%`r
-popd`r
-exit /b %RC%`r`n"
+$LauncherText = @'
+@echo off
+pushd "%~dp0app"
+"%~dp0.venv\Scripts\python.exe" -m bct_computer.cli %*
+set RC=%ERRORLEVEL%
+popd
+exit /b %RC%
+'@
 Set-Content -LiteralPath $Launcher -Value $LauncherText -Encoding Ascii
 [Environment]::SetEnvironmentVariable('BCT_ROOT', $InstallRoot, 'User')
 [Environment]::SetEnvironmentVariable('BCT_STATE', (Join-Path $InstallRoot 'state'), 'User')
