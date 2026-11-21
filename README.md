@@ -113,4 +113,4 @@ The follow-on containment increment adds `bct_computer/process_limits.py`:
 - Linux cgroup-v2 scopes under an explicitly delegated user-owned root.
 - No system-wide process control, kernel driver, root daemon, Defender changes, or automatic fallback from enforced to uncontained mode.
 
-This is the next enforcement boundary above the existing read-only Resource Governor. It is not enabled by default and is not yet wired into the AVA multi-service launcher. See [AVA OS Workload Containment V1](docs/AVA_OS_WORKLOAD_CONTAINMENT_V1.md) for exact semantics, platform requirements, and validation gates.
+This is the next enforcement boundary above the existing read-only Resource Governor. It is not enabled by default and is not yet wired into the AVA multi-service launcher. See [AVA OS Workload Containment V1](docs/AVA_OS_WORKLOAD_CONTAINMENT_V1.md) for exact semantics, platform requirements, and validation gates. See [AVA + BCT Computer: Windows/Linux Host Layer V1](docs/AVA_BCT_WINDOWS_LINUX_SYSTEM_V1.md) for the integrated system map, memory policy, Navy-relevant operating modes, evidence boundaries, and delivery sequence.
