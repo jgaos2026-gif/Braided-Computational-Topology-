@@ -33,8 +33,6 @@ The reference runtime observes state, hashes only explicitly enrolled folders, r
 
 ## Memory braid
 
-| Tier | Backing | Role |
-|---|---|---|
 AVA selects what memory to retrieve, retain, stage, and return to COLD. Candidates are stitched into the braid, placed in WARM verification pockets, staged on SSD, and passed through the Möbius certify/verify/validate gates before HOT RAM admission. Any failed gate is quarantined. COLD retrieval re-enters the same pipeline. VAULT is a separate sealed evidence-anchor tier.
 
 | Tier | Backing | Role |
@@ -74,7 +72,7 @@ Run the Windows bootstrap from the repository root:
 .\windows\Install-BCTComputer.ps1
 ```
 
-The bootstrap creates an isolated environment, runs tests, and creates starter desktop entry points. It does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
+The bootstrap creates an isolated environment, runs the unit suite before staging, copies the Python package and three-room dashboard, and creates a desktop shortcut for the loopback console. The console is read-only; its BCT-66 topology drawing is a reference view, not live strand telemetry. The bootstrap does not install kernel drivers, register privileged services, change Defender policy, or claim system-wide protection.
 
 ## Evidence status
 
@@ -149,10 +147,10 @@ BCT Computer uses the existing AVA shared memory chain in the JGA jga-apps Supab
 
 Apply the existing AVA migrations 001, 002, and 003 first, then apply supabase/migrations/20261121_ava_memory_cursor.sql. The live migration state must be checked before relying on the new cursor RPC. Run:
 
-\`\`\`powershell
+```powershell
 python -m bct_computer.supabase_memory verify
 python -m bct_computer.supabase_memory sync --witness "$env:LOCALAPPDATA\\JGA\\BCTComputer\\state\\ava-memory-witness.jsonl"
-\`\`\`
+```
 
 The client verifies sequence ordering, predecessor linkage, entry IDs, and entry hashes locally against the prior witnessed head before it stages a page through the three-gate memory pipeline. The first sync establishes a local hash-chained baseline; a consistent rewrite before that first sync cannot be detected without an external anchor. The local witness ledger is not independent. The shared memory rows are plaintext at the application layer. Database administrators and anyone with the service-role key can read them. Never store secrets or owner-room private content in the shared chain.
 
