@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .tier_store import BraidStore
-from .governor import BoundedCache, WorkloadGate, recommendations, sample_system
+from .governor import BoundedCache, WorkloadGate, recommendations, resource_profile, sample_system
 
 
 class AVAResourceBridge:
@@ -30,6 +30,22 @@ class AVAResourceBridge:
             BraidStore(state_root, hot_max_bytes=hot_state_budget_bytes, warm_max_bytes=warm_state_budget_bytes)
             if state_root is not None else None
         )
+
+    @classmethod
+    def for_host(cls, *, state_root: Path, cache_max_items: int = 128) -> "AVAResourceBridge":
+        sample = sample_system()
+        profile = resource_profile(sample)
+        bridge = cls(
+            workload_budget_bytes=profile["workload_budget_bytes"],
+            host_reserve_bytes=profile["host_reserve_bytes"],
+            cache_budget_bytes=profile["cache_budget_bytes"],
+            cache_max_items=cache_max_items,
+            state_root=state_root,
+            hot_state_budget_bytes=profile["hot_state_budget_bytes"],
+            warm_state_budget_bytes=profile["warm_state_budget_bytes"],
+        )
+        bridge.profile = profile
+        return bridge
 
     def assess(self) -> dict[str, Any]:
         sample = sample_system()
