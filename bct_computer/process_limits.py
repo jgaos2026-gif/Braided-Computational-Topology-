@@ -292,6 +292,55 @@ class WindowsJobObject:
         finally:
             kernel32.CloseHandle(ctypes.c_void_p(process))
 
+    def _resume_primary_thread(self, pid: int) -> None:
+        # CPython does not expose Popen's primary thread handle on every
+        # supported version. The process is still suspended, so enumerate its
+        # sole initial thread and resume it only after Job Object assignment.
+        class THREADENTRY32(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", ctypes.c_ulong),
+                ("cntUsage", ctypes.c_ulong),
+                ("th32ThreadID", ctypes.c_ulong),
+                ("th32OwnerProcessID", ctypes.c_ulong),
+                ("tpBasePri", ctypes.c_long),
+                ("tpDeltaPri", ctypes.c_long),
+                ("dwFlags", ctypes.c_ulong),
+            ]
+
+        kernel32 = self._kernel32
+        kernel32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+        kernel32.CreateToolhelp32Snapshot.argtypes = [ctypes.c_ulong, ctypes.c_ulong]
+        snapshot = kernel32.CreateToolhelp32Snapshot(0x00000004, 0)
+        invalid = ctypes.c_void_p(-1).value
+        if not snapshot or snapshot == invalid:
+            raise self._win_error("CreateToolhelp32Snapshot")
+        thread_handle = None
+        try:
+            entry = THREADENTRY32()
+            entry.dwSize = ctypes.sizeof(entry)
+            kernel32.Thread32First.argtypes = [ctypes.c_void_p, ctypes.POINTER(THREADENTRY32)]
+            kernel32.Thread32Next.argtypes = [ctypes.c_void_p, ctypes.POINTER(THREADENTRY32)]
+            kernel32.OpenThread.restype = ctypes.c_void_p
+            kernel32.OpenThread.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+            kernel32.ResumeThread.argtypes = [ctypes.c_void_p]
+            kernel32.ResumeThread.restype = ctypes.c_ulong
+
+            found = kernel32.Thread32First(ctypes.c_void_p(snapshot), ctypes.byref(entry))
+            while found:
+                if entry.th32OwnerProcessID == pid:
+                    thread_handle = kernel32.OpenThread(0x0002, False, entry.th32ThreadID)
+                    if not thread_handle:
+                        raise self._win_error("OpenThread")
+                    if kernel32.ResumeThread(ctypes.c_void_p(thread_handle)) == 0xFFFFFFFF:
+                        raise self._win_error("ResumeThread")
+                    return
+                found = kernel32.Thread32Next(ctypes.c_void_p(snapshot), ctypes.byref(entry))
+            raise ProcessLimitError(f"could not locate suspended primary thread for pid {pid}")
+        finally:
+            if thread_handle:
+                kernel32.CloseHandle(ctypes.c_void_p(thread_handle))
+            kernel32.CloseHandle(ctypes.c_void_p(snapshot))
+
     def launch(self, argv: Sequence[str], **popen_kwargs) -> subprocess.Popen:
         if self.closed:
             raise ProcessLimitError("job object is closed")
@@ -305,11 +354,7 @@ class WindowsJobObject:
                 ctypes.c_void_p(self._handle), ctypes.c_void_p(int(process._handle))
             ):
                 raise self._win_error("AssignProcessToJobObject")
-            thread_handle = int(process._thread)
-            self._kernel32.ResumeThread.argtypes = [ctypes.c_void_p]
-            self._kernel32.ResumeThread.restype = ctypes.c_ulong
-            if self._kernel32.ResumeThread(ctypes.c_void_p(thread_handle)) == 0xFFFFFFFF:
-                raise self._win_error("ResumeThread")
+            self._resume_primary_thread(process.pid)
             return process
         except Exception:
             # The process is still suspended if assignment/resume failed.
