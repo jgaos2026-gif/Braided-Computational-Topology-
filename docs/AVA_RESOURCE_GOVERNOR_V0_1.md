@@ -56,7 +56,7 @@ Estimates must be conservative peak working-set estimates, not model file size. 
 - OS telemetry is read-only. No unrelated process is killed, trimmed, reprioritized, or modified.
 - Workload admission is an AVA-side accounting gate, not an OS-enforced memory limit.
 - The cache releases only objects explicitly stored in this bridge's bounded cache.
-- Critical pressure may release that reconstructible cache; it does not erase durable data.
+- Critical pressure may release the bridge's reconstructible transient cache and BraidStore HOT cache; it does not erase durable COLD data.
 - The optional JSONL sample log is bounded and is not an independently authenticated evidence ledger.
 - Missing telemetry fails closed for workload admission.
 - Windows remains in control of scheduling, paging, kernel memory, drivers, and OS security.
