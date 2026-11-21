@@ -55,3 +55,14 @@ Use precise language: “prototype,” “designed to,” and “measured in thi
 | Vercel | Static deployment configuration and frontend source added | No Vercel project connection, deployment URL, or production build verification until provider connection and deployment succeed |
 | Navy Linux hardening topic | Initial inventory and policy assessment code added | Automated removal, mission dependency inference, full hardening, scoring validation, and penetration testing remain open implementation and test gates |
 
+
+
+## BCT research and historical benchmark boundaries
+
+- Formal Proof V3 was rejected by outside review on all five examined checkpoints. The V5 group/bijection framing was invalid because idempotent set-union is not injective. V6 reframes the construction as a positive monoid action into endomorphisms; its filed 5/5 checks and 500+ randomized contexts are bounded local reports (word length capped at 16) and require independent mathematical review.
+- The ordinary permutation representation satisfies braid relations but is not faithful for n ≥ 3. The recorded XOR and add-mod shear candidates fail the adjacent braid relation in counterexamples and must not be called general braid actions.
+- The BCT Everything document reports a local ARC66 benchmark from 19 October 2026 (256 objects, 3,000 operations, seed 688, fault rate 0.002). Its 99.8% fast-path and small-sample fault-detection claims are historical local results with synthetic latency units, not independently reproduced by this repository increment.
+- Field Engine V5's 10/10 unit-test result and V4's 6,042-case/rollback campaign are separate application results. The latter is claimant-reported in the fact-check record; only a smaller subset was re-run there. They do not prove the BCT Computer runtime, Linux hardening, or the BCT algebra.
+- TES (Topological Execution Signature) and ETH (Exact Trace Hash) remain proposed concepts. TES is not a digital signature or proof of correct execution unless bound to verified evidence. Neither is implemented in this repository increment.
+- The AVA Braided Mind (66 strands / 22 triads), the T-66 flux-tube illustration (6 × 11), and the BCT-66 cache topology (54 + 9 + 3) are separate 66-count descriptions until their mapping is formally defined.
+
