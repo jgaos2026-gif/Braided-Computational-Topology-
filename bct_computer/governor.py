@@ -118,6 +118,33 @@ def sample_system() -> dict[str, Any]:
     }
 
 
+def resource_profile(sample: dict[str, Any]) -> dict[str, Any]:
+    """Conservative starting budgets based on physical RAM; operator may tune them."""
+    total = sample.get("memory", {}).get("total_bytes")
+    if not isinstance(total, int) or total <= 0:
+        return {
+            "profile": "unknown-conservative", "workload_budget_bytes": 128 * 1024 * 1024,
+            "host_reserve_bytes": 1024 * 1024 * 1024, "cache_budget_bytes": 32 * 1024 * 1024,
+            "hot_state_budget_bytes": 8 * 1024 * 1024, "warm_state_budget_bytes": 64 * 1024 * 1024,
+            "basis": "telemetry unavailable; conservative fixed limits",
+        }
+    gib = 1024 ** 3
+    if total <= 6 * gib:
+        name, workload, reserve, cache, hot, warm = "low-memory-4gb", 256, 1536, 32, 16, 128
+    elif total <= 10 * gib:
+        name, workload, reserve, cache, hot, warm = "balanced-8gb", 512, 2048, 128, 32, 256
+    elif total <= 20 * gib:
+        name, workload, reserve, cache, hot, warm = "balanced-16gb", 1024, 4096, 256, 64, 512
+    else:
+        name, workload, reserve, cache, hot, warm = "high-memory", 2048, 6144, 512, 128, 1024
+    return {
+        "profile": name, "workload_budget_bytes": workload * 1024 * 1024,
+        "host_reserve_bytes": reserve * 1024 * 1024, "cache_budget_bytes": cache * 1024 * 1024,
+        "hot_state_budget_bytes": hot * 1024 * 1024, "warm_state_budget_bytes": warm * 1024 * 1024,
+        "basis": f"detected {total} physical bytes; starting policy only, not a measured optimum",
+    }
+
+
 def recommendations(sample: dict[str, Any], *, reserve_ratio: float = 0.20) -> list[dict[str, str]]:
     """Explain pressure and safe AVA-side responses; this function changes nothing."""
     if not 0.05 <= reserve_ratio <= 0.50:
