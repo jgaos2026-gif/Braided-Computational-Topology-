@@ -37,14 +37,15 @@ class TestSupabaseMemory(unittest.TestCase):
     def test_missing_configuration_fails_closed(self):
         client=SupabaseAVAMemory(url="",key="")
         with self.assertRaises(SupabaseNotConfigured): client.verify_remote_chain()
-    def test_verified_supabase_page_enters_local_memory_pipeline(self):
+    def test_verified_supabase_page_archives_cold_without_auto_hot(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
         client.recall_page=lambda after_seq,limit: [row] if after_seq==0 else []
         with tempfile.TemporaryDirectory() as d:
             pipeline=MemoryBraidPipeline(Path(d)/"memory")
             result=client.sync_verified_page(Path(d)/"witness.json",pipeline=pipeline)
-            self.assertTrue(result["ok"]); self.assertIn(row["entry_id"],pipeline.hot)
+            self.assertTrue(result["ok"]); self.assertNotIn(row["entry_id"],pipeline.hot)
+            self.assertEqual(pipeline.status()["cold_objects"],1)
             self.assertEqual(pipeline.ledger.verify()["records"],3)
     def test_page_sync_requires_remote_chain_and_advances_witness(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
