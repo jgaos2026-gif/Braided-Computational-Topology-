@@ -91,7 +91,8 @@ class SilenceMeshTests(unittest.TestCase):
         self.assertEqual(len(mesh.ledger.entries), ledger_count)
         self.assertTrue(mesh.nodes[victim].state == "ACTIVE")
         self.assertTrue(mesh.flow_step() >= 0)
-        mesh.flow_step(now=time.time() + 100)
+        future = time.time() + 100
+        mesh.route(victim, "n1_2", now=future)
         self.assertNotIn((victim, "n1_2"), mesh._quar)
 
     def test_route_avoids_quarantined_edges(self):
