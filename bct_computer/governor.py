@@ -206,9 +206,11 @@ class BoundedCache:
         if not key or size_bytes < 0:
             raise ValueError("invalid cache entry")
         with self._lock:
-            if size_bytes > self.max_bytes:
-                return [key]
             old = self._items.pop(key, None)
+            if size_bytes > self.max_bytes:
+                if old:
+                    self.bytes -= old[1]
+                return [key] if old else []
             if old:
                 self.bytes -= old[1]
             evicted: list[str] = []
@@ -224,6 +226,11 @@ class BoundedCache:
     def item_count(self) -> int:
         with self._lock:
             return len(self._items)
+
+    @property
+    def byte_count(self) -> int:
+        with self._lock:
+            return self.bytes
 
     def delete(self, key: str) -> bool:
         with self._lock:
