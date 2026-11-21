@@ -80,6 +80,7 @@ See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATIO
 The feature branch adds a first observe/admission layer for Windows and Linux:
 - `python -m bct_computer.cli governor sample` for a read-only host sample.
 - `python -m bct_computer.cli governor recommend` for pressure recommendations.
+- `python -m bct_computer.cli governor profile` for conservative host-sized AVA budgets.
 - `python -m bct_computer.cli governor watch --interval 5 --samples 12` for bounded sampling.
 - `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
 
