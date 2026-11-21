@@ -220,6 +220,19 @@ class BoundedCache:
             self.bytes += int(size_bytes)
             return evicted
 
+    @property
+    def item_count(self) -> int:
+        with self._lock:
+            return len(self._items)
+
+    def delete(self, key: str) -> bool:
+        with self._lock:
+            item = self._items.pop(key, None)
+            if item is None:
+                return False
+            self.bytes -= item[1]
+            return True
+
     def clear(self) -> list[str]:
         with self._lock:
             released = list(self._items.keys())
