@@ -150,6 +150,16 @@ class SilenceMeshTests(unittest.TestCase):
         self.assertAlmostEqual(mesh.total(), before, places=6)
         self.assertTrue(mesh.assert_invariants(before))
 
+    def test_corrupted_membrane_blocks_isolation_evacuation(self):
+        mesh = SilenceMesh.grid(1, 2)
+        mesh.nodes["n0_0"].level = 75
+        mesh.membranes[("n0_0", "n0_1")].key = b"damaged-key"
+        mesh.isolate("n0_0", reason="fault injection")
+        self.assertEqual(mesh.nodes["n0_0"].level, 75)
+        self.assertEqual(mesh.nodes["n0_1"].level, 0)
+        self.assertTrue(mesh.ledger.of_kind("STRANDED"))
+        self.assertTrue(mesh.ledger.verify())
+
     def test_stranded_load_is_recorded(self):
         mesh = SilenceMesh.grid(1, 2)
         mesh.nodes["n0_0"].level = 100
