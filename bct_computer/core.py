@@ -32,10 +32,13 @@ class HashChainLedger:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock_path = self.path.with_name(self.path.name + ".lock")
+        if self.path.is_symlink() or self.lock_path.is_symlink():
+            raise ValueError("Ledger and lock paths cannot be symlinks")
         self._thread_lock = threading.RLock()
 
     @contextmanager
     def _file_lock(self):
+        if self.lock_path.is_symlink(): raise ValueError("Ledger lock path cannot be a symlink")
         flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(self.lock_path, flags, 0o600)
         try:
