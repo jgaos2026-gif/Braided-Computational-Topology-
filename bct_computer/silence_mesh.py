@@ -214,7 +214,7 @@ class LiquidNode:
             raise SilenceMeshError("node capacity must be finite and positive")
         if not _finite(self.level) or self.level < 0 or self.level > self.capacity:
             raise SilenceMeshError("node level must be between zero and capacity")
-        if self.state not in {"ACTIVE", "ISOLATED"}:
+        if not isinstance(self.state, str) or self.state not in {"ACTIVE", "ISOLATED"}:
             raise SilenceMeshError("invalid node state")
 
     @property
@@ -373,6 +373,14 @@ class SilenceMesh:
                         queue.append(peer)
             return None
 
+    def _state_valid(self) -> bool:
+        return all(
+            _finite(node.capacity) and node.capacity > 0
+            and _finite(node.level) and 0 <= node.level <= node.capacity
+            and isinstance(node.state, str) and node.state in {"ACTIVE", "ISOLATED"}
+            for node in self.nodes.values()
+        )
+
     def total(self) -> float:
         with self._lock:
             return sum(node.level for node in self.nodes.values())
@@ -406,7 +414,7 @@ class SilenceMesh:
             raise SilenceMeshError("now must be finite")
         moved = 0.0
         with self._lock:
-            if not self.ledger.verify():
+            if not self.ledger.verify() or not self._state_valid():
                 return 0.0
             # Expire quarantine timers even when the affected edge currently
             # carries no load; recovery must not depend on traffic.
@@ -441,8 +449,8 @@ class SilenceMesh:
 
     def isolate(self, node_id: str, reason: str = "manual") -> None:
         with self._lock:
-            if not self.ledger.verify():
-                raise RuntimeError("evidence chain invalid; isolation mutation blocked")
+            if not self.ledger.verify() or not self._state_valid():
+                raise RuntimeError("evidence or liquid state invalid; isolation mutation blocked")
             if node_id not in self.nodes:
                 raise SilenceMeshError("unknown node")
             node = self.nodes[node_id]
@@ -475,8 +483,8 @@ class SilenceMesh:
 
     def rejoin(self, node_id: str) -> None:
         with self._lock:
-            if not self.ledger.verify():
-                raise RuntimeError("evidence chain invalid; rejoin mutation blocked")
+            if not self.ledger.verify() or not self._state_valid():
+                raise RuntimeError("evidence or liquid state invalid; rejoin mutation blocked")
             if node_id not in self.nodes:
                 raise SilenceMeshError("unknown node")
             node = self.nodes[node_id]
@@ -491,7 +499,11 @@ class SilenceMesh:
     def assert_invariants(self, expected_total: float | None = None) -> bool:
         with self._lock:
             for node in self.nodes.values():
-                if not _finite(node.level) or node.level < -1e-9 or node.level > node.capacity + 1e-9:
+                if (not _finite(node.capacity) or node.capacity <= 0
+                        or not _finite(node.level) or node.level < -1e-9
+                        or node.level > node.capacity + 1e-9
+                        or not isinstance(node.state, str)
+                        or node.state not in {"ACTIVE", "ISOLATED"}):
                     return False
             if expected_total is not None and abs(self.total() - expected_total) > 1e-6:
                 return False
