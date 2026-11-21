@@ -104,3 +104,13 @@ bash linux/install-ava-resource-governor.sh
 ```
 
 Both installers create a user-level virtual environment, run the repository tests before staging code, and do not require administrator/root access. They do not register services, install kernel modules, alter Defender, or modify global PATH. Existing application code directories are not overwritten.
+
+
+## AVA OS workload containment (V1, opt-in)
+
+The follow-on containment increment adds `bct_computer/process_limits.py`:
+- Windows Job Objects for explicit AVA-launched child processes.
+- Linux cgroup-v2 scopes under an explicitly delegated user-owned root.
+- No system-wide process control, kernel driver, root daemon, Defender changes, or automatic fallback from enforced to uncontained mode.
+
+This is the next enforcement boundary above the existing read-only Resource Governor. It is not enabled by default and is not yet wired into the AVA multi-service launcher. See [AVA OS Workload Containment V1](docs/AVA_OS_WORKLOAD_CONTAINMENT_V1.md) for exact semantics, platform requirements, and validation gates.
