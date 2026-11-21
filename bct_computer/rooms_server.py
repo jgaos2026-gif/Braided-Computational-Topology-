@@ -33,7 +33,7 @@ def build_state(state_root:Path=DEFAULT_STATE,memory_root:Path=DEFAULT_MEMORY)->
                 except json.JSONDecodeError: events.append({"health":"MALFORMED_EVENT_LINE"})
         except OSError: events=[{"health":"EVENT_LOG_UNAVAILABLE"}]
     return {"schema":"bct.rooms.state.v1","platform":platform.platform(),"python":sys.version.split()[0],
-            "host":sample_system(),"proof":proof,"memory":{**pipeline.status(),"hot_items":None,"hot_status":"NOT_CONNECTED_TO_LIVE_AVA_PROCESS"},
+            "host":sample_system(),"proof":proof,"memory":{**pipeline.status(),"hot_items":None,"hot_status":"NOT_CONNECTED_TO_LIVE_AVA_PROCESS"},"memory_proof":pipeline.ledger.verify(),
             "events":events,"event_count":len(events),
             "supabase_configured":bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_ROLE_KEY")),
             "limitations":["Dashboard is a read-only local view.","The BCT-66 strand drawing is a topology reference, not measured live data flow.",
