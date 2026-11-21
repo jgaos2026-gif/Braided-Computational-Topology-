@@ -314,6 +314,8 @@ class SilenceMesh:
         current = time.time() if now is None else now
         edge = (membrane.src, membrane.dst)
         with self._lock:
+            if not _finite(current) or not self.ledger.verify():
+                return
             if self._quarantined(edge, current):
                 self._quar_dropped[edge] = self._quar_dropped.get(edge, 0) + 1
                 return
@@ -339,6 +341,9 @@ class SilenceMesh:
                 self.ledger.append("DROP", {"edge": [src, dst], "reason": "no_edge_or_isolated"})
                 return
             current = time.time() if now is None else now
+            if not _finite(current):
+                self.ledger.append("DROP", {"edge": [src, dst], "reason": "clock"})
+                return
             if self._quarantined((src, dst), current):
                 self._quar_dropped[(src, dst)] = self._quar_dropped.get((src, dst), 0) + 1
                 return
@@ -346,6 +351,8 @@ class SilenceMesh:
 
     def route(self, src: str, dst: str, now: float | None = None) -> list[str] | None:
         current = time.time() if now is None else now
+        if not _finite(current):
+            return None
         with self._lock:
             if not (self._live(src) and self._live(dst)):
                 return None
