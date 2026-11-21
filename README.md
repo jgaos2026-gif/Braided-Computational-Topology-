@@ -84,3 +84,22 @@ The feature branch adds a first observe/admission layer for Windows and Linux:
 - `bct_computer.ava_bridge.AVAResourceBridge` for AVA-owned workload admission and a bounded reconstructible cache.
 
 This does **not** yet enforce OS-level memory ceilings or reclaim memory from unrelated processes. It is the safe first step toward AVA-managed resource control. See [AVA Resource Governor V0.1](docs/AVA_RESOURCE_GOVERNOR_V0_1.md) for integration, limitations, and performance validation requirements.
+
+
+### User-scoped install (feature branch)
+
+Windows PowerShell:
+
+```powershell
+.\windows\Install-AVA-ResourceGovernor.ps1
+& "$env:LOCALAPPDATA\JGA\BCTComputer\Governor\bct-governor.cmd" governor recommend
+```
+
+Linux:
+
+```bash
+bash linux/install-ava-resource-governor.sh
+"$HOME/.local/share/jga/bct-computer/governor/bct-governor" governor recommend
+```
+
+Both installers create a user-level virtual environment, run the repository tests before staging code, and do not require administrator/root access. They do not register services, install kernel modules, alter Defender, or modify global PATH. Existing application code directories are not overwritten.
