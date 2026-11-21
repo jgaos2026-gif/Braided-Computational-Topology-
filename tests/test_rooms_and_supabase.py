@@ -28,7 +28,7 @@ class TestSupabaseSync(unittest.TestCase):
             response.__enter__.return_value=response
             with patch("urllib.request.urlopen",return_value=response) as send:
                 result=sync_ledger(path,url="https://example.supabase.co",key="server-secret")
-            self.assertEqual(result["uploaded"],1); self.assertEqual(result["http_status"],201)
+            self.assertEqual(result["submitted"],1); self.assertEqual(result["http_status"],201)
             request=send.call_args.args[0]
             self.assertEqual(request.get_header("Authorization"),"Bearer server-secret")
             self.assertIn("on_conflict=record_hash",request.full_url)
