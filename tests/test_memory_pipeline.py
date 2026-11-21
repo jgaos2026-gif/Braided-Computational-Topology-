@@ -27,6 +27,17 @@ class TestMemoryPipeline(unittest.TestCase):
             p=MemoryBraidPipeline(Path(d),max_age_seconds=10)
             old={"source_id":"s","source_type":"record","captured_at":"2000-01-01T00:00:00+00:00","authority_id":"a","policy_id":"p"}
             r=p.admit(memory_id="m",payload={"x":1},provenance=old); self.assertEqual(r["failed_gate"],"validate")
+    def test_corrupt_gate_ledger_blocks_later_hot_admission(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            p.admit(memory_id="first",payload={"x":1},provenance=prov())
+            ledger=p.root/"gate-evidence.jsonl"
+            ledger.write_text(ledger.read_text().replace("MEMORY_GATE","ALTERED",1))
+            with self.assertRaises(ValueError):
+                p.admit(memory_id="second",payload={"x":2},provenance=prov())
+            self.assertNotIn("second",p.hot)
+            self.assertEqual(len(list(p.quarantine.glob("*.json"))),1)
+
     def test_identical_payloads_with_distinct_ids_keep_distinct_cold_identity(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d))
