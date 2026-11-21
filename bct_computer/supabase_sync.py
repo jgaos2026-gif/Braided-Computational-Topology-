@@ -8,6 +8,11 @@ from __future__ import annotations
 import argparse, json, os, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
+if os.name=="nt":
+    DATA_HOME=Path(os.environ.get("LOCALAPPDATA",Path.home()/"AppData"/"Local"))/"JGA"
+else:
+    DATA_HOME=Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local"/"share"))/"JGA"
+
 def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table:str="bct_events")->dict:
     base=(url or os.environ.get("SUPABASE_URL","")).rstrip("/")
     secret=key or os.environ.get("SUPABASE_SERVICE_ROLE_KEY","")
@@ -37,7 +42,7 @@ def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table
 
 def main():
     p=argparse.ArgumentParser(description="Mirror local hash-chain evidence to Supabase")
-    p.add_argument("--ledger",type=Path,default=Path.home()/".local"/"share"/"JGA"/"BCTComputer"/"state"/"evidence.jsonl")
+    p.add_argument("--ledger",type=Path,default=DATA_HOME/"BCTComputer"/"state"/"evidence.jsonl")
     p.add_argument("--table",default="bct_events")
     a=p.parse_args()
     print(json.dumps(sync_ledger(a.ledger,table=a.table),indent=2))
