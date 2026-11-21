@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from .core import HashChainLedger, IntegrityStore
-from .governor import recommendations, sample_system
+from .governor import recommendations, resource_profile, sample_system
 
 
 def _emit(obj):
@@ -34,11 +34,13 @@ def _append_bounded(path: Path, record: dict, max_bytes: int = 5 * 1024 * 1024):
 
 
 def _governor(args):
-    if args.action in ("sample", "recommend"):
+    if args.action in ("sample", "recommend", "profile"):
         sample = sample_system()
         result = {"sample": sample}
         if args.action == "recommend":
             result["recommendations"] = recommendations(sample, reserve_ratio=args.reserve_ratio)
+        if args.action == "profile":
+            result["recommended_profile"] = resource_profile(sample)
         if args.output:
             _append_bounded(args.output, result)
         _emit(result)
@@ -72,7 +74,7 @@ def main():
         q.add_argument("--state", required=True, type=Path)
 
     gov = sub.add_parser("governor", help="Cross-platform read-only resource governor")
-    gov.add_argument("action", choices=("sample", "recommend", "watch"))
+    gov.add_argument("action", choices=("sample", "recommend", "profile", "watch"))
     gov.add_argument("--interval", type=float, default=5.0, help="watch interval in seconds")
     gov.add_argument("--samples", type=int, default=0, help="watch sample count; 0 means until Ctrl+C")
     gov.add_argument("--reserve-ratio", type=float, default=0.20)
