@@ -1,0 +1,40 @@
+name: BCT Silence Mesh and Liquid Node
+
+on:
+  pull_request:
+    paths:
+      - "bct_computer/silence_mesh.py"
+      - "tests/test_silence_mesh.py"
+      - ".github/workflows/silence-mesh-ci.yml"
+  push:
+    branches: ["main", "feature/ava-os-workload-containment-v1"]
+    paths:
+      - "bct_computer/silence_mesh.py"
+      - "tests/test_silence_mesh.py"
+      - ".github/workflows/silence-mesh-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  adversarial-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python }}
+      - name: Compile
+        run: python -m compileall -q bct_computer tests
+      - name: Three consecutive full-suite passes
+        shell: bash
+        run: |
+          for pass in 1 2 3; do
+            echo "=== SILENCE MESH PASS \${pass}/3 ==="
+            python -m unittest tests.test_silence_mesh -v
+          done
