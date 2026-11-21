@@ -9,5 +9,8 @@ description = "JGA BCT Computer cross-platform resource and integrity reference 
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+bct-rooms = "bct_computer.rooms_api:main"
+
 [tool.setuptools]
 packages = ["bct_computer"]
