@@ -20,7 +20,7 @@ This notice is informational. It does not imply that any particular search resul
 - `ARCHITECTURE_SPEC.md`: wider BCT/OASIS architecture specification.
 - `README_OMEGA72_SEED.md`: OMEGA-72 research seed.
 - `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
-- `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
+- `bct_computer/tier_store.py`: explicit AVA-owned HOT/WARM/COLD storage with bounded RAM and SSD caches plus content-addressed COLD objects. It is not a transparent system-wide memory manager and does not encrypt stored values.\n- `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
 - `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
 - `tests/`: deterministic unit tests for the reference runtime.
 
