@@ -1,0 +1,214 @@
+"""Cross-platform, low-overhead resource observation and AVA workload admission.
+
+This module is deliberately user-mode and observe/recommend-only at the OS level.
+It never kills, trims, reprioritizes, or modifies unrelated processes.
+"""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import platform
+import time
+from collections import OrderedDict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _linux_memory() -> dict[str, int | None]:
+    values: dict[str, int] = {}
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            key, raw = line.split(":", 1)
+            parts = raw.strip().split()
+            if parts:
+                values[key] = int(parts[0]) * (1024 if len(parts) > 1 and parts[1] == "kB" else 1)
+    except (OSError, ValueError):
+        pass
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable", values.get("MemFree"))
+    commit_limit = values.get("CommitLimit")
+    committed = values.get("Committed_AS")
+    return {
+        "total_bytes": total,
+        "available_bytes": available,
+        "used_bytes": max(0, total - available) if total is not None and available is not None else None,
+        "commit_limit_bytes": commit_limit,
+        "committed_bytes": committed,
+    }
+
+
+def _windows_memory() -> dict[str, int | None]:
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+    status = MEMORYSTATUSEX()
+    status.dwLength = ctypes.sizeof(status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        raise OSError("GlobalMemoryStatusEx failed")
+    committed = status.ullTotalPageFile - status.ullAvailPageFile
+    return {
+        "total_bytes": int(status.ullTotalPhys),
+        "available_bytes": int(status.ullAvailPhys),
+        "used_bytes": int(status.ullTotalPhys - status.ullAvailPhys),
+        "commit_limit_bytes": int(status.ullTotalPageFile),
+        "committed_bytes": int(committed),
+    }
+
+
+def _linux_cpu() -> dict[str, Any]:
+    try:
+        first = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0].split()
+        nums = [int(x) for x in first[1:]]
+        total = sum(nums)
+        idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+        return {"load_average_1m_5m_15m": list(os.getloadavg()), "busy_ticks": total - idle, "total_ticks": total}
+    except (OSError, ValueError, IndexError):
+        return {"load_average_1m_5m_15m": None, "busy_ticks": None, "total_ticks": None}
+
+
+def _linux_disk() -> dict[str, Any]:
+    # Kernel counters only. They are cumulative and are not misrepresented as latency.
+    try:
+        rows = Path("/proc/diskstats").read_text(encoding="ascii").splitlines()
+        devices = []
+        for row in rows:
+            p = row.split()
+            if len(p) >= 14:
+                devices.append({
+                    "device": p[2], "reads_completed": int(p[3]),
+                    "sectors_read": int(p[5]), "writes_completed": int(p[7]),
+                    "sectors_written": int(p[9]), "io_in_progress": int(p[11]),
+                })
+        return {"source": "/proc/diskstats", "devices": devices[:32]}
+    except (OSError, ValueError):
+        return {"source": "/proc/diskstats", "devices": None}
+
+
+def sample_system() -> dict[str, Any]:
+    """Return one bounded system sample using OS-native read-only interfaces."""
+    system = platform.system()
+    if system == "Windows":
+        memory = _windows_memory()
+        cpu = {"load_average_1m_5m_15m": None, "note": "Windows CPU delta sampler is not yet enabled"}
+        disk = {"note": "Windows disk latency counters are not yet enabled"}
+    elif system == "Linux":
+        memory, cpu, disk = _linux_memory(), _linux_cpu(), _linux_disk()
+    else:
+        raise NotImplementedError("BCT Resource Governor currently supports Windows and Linux")
+    total = memory.get("total_bytes")
+    available = memory.get("available_bytes")
+    memory["available_ratio"] = (available / total) if total and available is not None else None
+    return {
+        "schema": 1, "timestamp_utc": _utc_now(), "monotonic_ns": time.monotonic_ns(),
+        "platform": {"system": system, "release": platform.release(), "machine": platform.machine()},
+        "memory": memory, "cpu": cpu, "disk": disk,
+        "observer": {"mode": "read-only", "external_process_control": False},
+    }
+
+
+def recommendations(sample: dict[str, Any], *, reserve_ratio: float = 0.20) -> list[dict[str, str]]:
+    """Explain pressure and safe AVA-side responses; this function changes nothing."""
+    if not 0.05 <= reserve_ratio <= 0.50:
+        raise ValueError("reserve_ratio must be between 0.05 and 0.50")
+    memory = sample.get("memory", {})
+    ratio = memory.get("available_ratio")
+    out: list[dict[str, str]] = []
+    if ratio is None:
+        out.append({"level": "unknown", "code": "MEMORY_TELEMETRY_UNAVAILABLE", "action": "Keep the governor observe-only; do not infer pressure."})
+    elif ratio < 0.08:
+        out.append({"level": "critical", "code": "LOW_AVAILABLE_MEMORY", "action": "AVA should stop admitting optional work, pause background indexing, and release only reconstructible AVA-owned caches."})
+    elif ratio < reserve_ratio:
+        out.append({"level": "warning", "code": "MEMORY_RESERVE_LOW", "action": "AVA should defer noncritical work and reduce its own bounded caches."})
+    committed = memory.get("committed_bytes")
+    limit = memory.get("commit_limit_bytes")
+    if committed is not None and limit:
+        commit_ratio = committed / limit
+        if commit_ratio >= 0.90:
+            out.append({"level": "critical", "code": "COMMIT_LIMIT_NEAR", "action": "Do not start additional memory-heavy AVA jobs; investigate commit consumers and preserve OS headroom."})
+        elif commit_ratio >= 0.80:
+            out.append({"level": "warning", "code": "COMMIT_PRESSURE", "action": "Queue optional AVA jobs until commit headroom recovers."})
+    if not out:
+        out.append({"level": "normal", "code": "WITHIN_POLICY", "action": "Continue bounded AVA workloads; keep observing."})
+    return out
+
+
+class WorkloadGate:
+    """In-process admission budget for AVA/BCT-owned tasks, not an OS memory limit."""
+    def __init__(self, budget_bytes: int, *, reserve_bytes: int = 0):
+        if budget_bytes <= 0 or reserve_bytes < 0 or reserve_bytes >= budget_bytes:
+            raise ValueError("invalid workload budget")
+        self.budget_bytes = int(budget_bytes)
+        self.reserve_bytes = int(reserve_bytes)
+        self._active: dict[str, int] = {}
+
+    @property
+    def reserved_bytes(self) -> int:
+        return sum(self._active.values())
+
+    def admit(self, task_id: str, requested_bytes: int, available_bytes: int | None) -> dict[str, Any]:
+        if not task_id or requested_bytes <= 0:
+            raise ValueError("task_id and positive requested_bytes are required")
+        if task_id in self._active:
+            raise ValueError("task already admitted")
+        if available_bytes is None:
+            return {"admitted": False, "reason": "telemetry_unavailable", "task_id": task_id}
+        cap = min(self.budget_bytes, max(0, int(available_bytes) - self.reserve_bytes))
+        if self.reserved_bytes + requested_bytes > cap:
+            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "effective_cap_bytes": cap}
+        self._active[task_id] = int(requested_bytes)
+        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "effective_cap_bytes": cap}
+
+    def release(self, task_id: str) -> int:
+        try:
+            return self._active.pop(task_id)
+        except KeyError as exc:
+            raise KeyError("task is not admitted: " + task_id) from exc
+
+
+class BoundedCache:
+    """Byte- and item-bounded LRU for reconstructible AVA data only."""
+    def __init__(self, max_bytes: int, max_items: int = 256):
+        if max_bytes <= 0 or max_items <= 0:
+            raise ValueError("cache limits must be positive")
+        self.max_bytes, self.max_items = int(max_bytes), int(max_items)
+        self._items: OrderedDict[str, tuple[Any, int]] = OrderedDict()
+        self.bytes = 0
+
+    def get(self, key: str) -> Any | None:
+        item = self._items.get(key)
+        if item is None:
+            return None
+        self._items.move_to_end(key)
+        return item[0]
+
+    def put(self, key: str, value: Any, size_bytes: int) -> list[str]:
+        if not key or size_bytes < 0:
+            raise ValueError("invalid cache entry")
+        if size_bytes > self.max_bytes:
+            return [key]
+        old = self._items.pop(key, None)
+        if old:
+            self.bytes -= old[1]
+        evicted: list[str] = []
+        while self._items and (self.bytes + size_bytes > self.max_bytes or len(self._items) >= self.max_items):
+            victim, (_, nbytes) = self._items.popitem(last=False)
+            self.bytes -= nbytes
+            evicted.append(victim)
+        self._items[key] = (value, int(size_bytes))
+        self.bytes += int(size_bytes)
+        return evicted
+
+    def clear(self) -> None:
+        self._items.clear()
+        self.bytes = 0
