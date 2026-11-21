@@ -165,7 +165,8 @@ class SupabaseAVAMemory:
             checked={"last_seq":current_seq,"head":current_head,"verified":len(rows)}
         else:
             self._write_witness(path,checked["last_seq"],checked["head"],remote)
-        return {"ok":True,"state":"PAGE_VERIFIED_COLD_ARCHIVED","verified":checked["verified"],"last_seq":checked["last_seq"],
+        state = "PAGE_VERIFIED_COLD_ARCHIVED" if pipeline is not None else "PAGE_VERIFIED_WITNESS_ONLY"
+        return {"ok":True,"state":state,"verified":checked["verified"],"last_seq":checked["last_seq"],
                 "head":checked["head"],"has_more":len(rows)==max(1,min(int(limit),100)),"first_sync":first_sync}
 
 
