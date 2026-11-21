@@ -83,6 +83,12 @@ class BraidStore:
         with self._lock:
             self.db.close()
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
     def _blob_path(self, digest: str) -> Path:
         if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
             raise TierIntegrityError("invalid content digest")
