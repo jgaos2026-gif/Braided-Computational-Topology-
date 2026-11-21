@@ -4,10 +4,10 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 
 | Claim | Current status | Evidence required before stronger claim |
 |---|---|---|
-| Runs on top of Windows | Product boundary/design | Supported Windows integration tests |
+| Cross-platform Windows/Linux user-mode runtime | Windows runtime prototype; Linux inventory/telemetry prototype; no kernel authority | Supported OS/distro/kernel matrix and hardware integration tests |
 | Lower memory pressure | AVA-side workload admission and bounded reconstructible caches are implemented in a prototype; host-level memory control is not implemented and reduction is unmeasured | Repeated same-machine baseline comparison of RAM, commit, page faults/swap, CPU, disk latency, task throughput, and application responsiveness |
 | Fewer freezes / improved responsiveness | Unproven target | Long-duration controlled workload trials with hangs, latency distributions, and failure counts |
-| HOT/WARM/COLD data placement | Explicit BraidStore API now provides bounded HOT cache, bounded WARM SSD cache, and content-addressed COLD files for AVA-owned values; no transparent migration or dependency-aware scheduler | Transactional tier movement, dependency tests, interrupted-transfer recovery, adversarial storage tests, and measured performance |
+| AVA memory braid admission | Local reference stages candidates in WARM SSD pockets, runs certify/verify/validate, quarantines failures, admits all-pass candidates to process-local HOT, persists COLD, and records gate decisions in a local hash chain. Supabase shared-memory client code added; no live sync verified. | Cryptographic certification, independent witness, AVA selection integration, bounded HOT scheduler, Supabase migration/live sync tests, interrupted-transfer and concurrency tests |
 | Better data integrity | Limited reference prototype | Adversarial mutation, path traversal, symlink/reparse-point, concurrency, crash, and Windows integration tests |
 | Independently authenticated evidence | Not implemented; local hash chain only | Signed checkpoints, protected signing keys, external witness, freshness/rollback tests |
 | Transactional snapshots | Not implemented; current snapshot path is not fully transactional | Crash/fault injection proving incomplete generations are never accepted |
@@ -16,7 +16,7 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 | Self-healing | Narrow, operator-approved file restore only | Fault injection, independent recovery-source verification, sectional validation, approval gates, and rollback tests |
 | Independent SB712 quorum | Architecture proposal only | Separate identities/failure domains, witness compromise/unavailability/conflict tests |
 | AVA authority separation | Architecture proposal only | Authenticated requests, SB689 policy enforcement, SB690 transaction checks, least-privilege tests |
-| Interactive Control/Proof/Braid Rooms | Starter CLI launchers only | Authenticated local service, role checks, audit trail, stale-data behavior, emergency stop |
+| Interactive Control/Proof/Braid Rooms | Read-only loopback dashboard implemented with shared state response and aggregated local evidence/event sources. Not yet a full authenticated interactive runtime; BCT-66 drawing is static. | Authenticated local service, live runtime event bus, role checks, authorized controls, fault injection, stale-data behavior, emergency stop |
 | Protection from hackers | Not established | Threat model, penetration test, Windows hardening review, independent security audit |
 | Zero data loss | Not claimed | Defined failure model and durability testing; absolute zero loss cannot be guaranteed |
 
@@ -41,3 +41,14 @@ Use precise language: “prototype,” “designed to,” and “measured in thi
 - Linux package/service inventory: implemented read-only; profile score is not a security score and no removal is performed.
 - Supabase evidence mirror: code and SQL migration added; live credentials, schema application, and remote sync remain unverified.
 - GitHub Actions: expanded to Windows/Linux and Python 3.12/3.14 matrix; actual workflow result must be checked after commit.
+
+
+- Linux profile assessment is read-only; its score is explicitly profile alignment, not security effectiveness. Package removal, dependency resolution, host hardening, mission regression, and penetration testing remain unimplemented.
+- The Supabase AVA memory adapter uses the existing ava schema and cursor RPC migration. Live credentials, migration application, and live database verification are not confirmed.
+- Phoenix Patrol / Offline Trio full runtime, 5-minute sectional scheduler, 15-minute rotating scan, emergency capsules, and independent SB712 quorum remain unimplemented.
+- GitHub Actions Windows/Linux × Python 3.12/3.14 jobs were created, but the attempted run failed before any job steps because no runner was assigned. No CI test result is available; do not report a pass.
+
+
+- The Supabase AVA memory adapter uses the existing ava schema and cursor RPC migration. Live credentials, migration application, and live database verification are not confirmed.
+- Phoenix Patrol / Offline Trio full runtime, 5-minute sectional scheduler, 15-minute rotating scan, emergency capsules, and independent SB712 quorum remain unimplemented.
+- GitHub Actions Windows/Linux × Python 3.12/3.14 jobs were created, but the attempted run failed before any job steps because no runner was assigned. No CI test result is available; do not report a pass.

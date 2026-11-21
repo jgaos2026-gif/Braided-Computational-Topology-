@@ -4,7 +4,7 @@
 
 ## Product boundary
 
-BCT Computer is a user-mode layer on top of Windows. Windows retains kernel, scheduling, physical-memory, paging, driver, and OS-security authority. Initial work must be least-privilege, observable, and reversible. No Defender disablement, kernel replacement, unrelated-process termination, or global paging manipulation.
+BCT Computer is a cross-platform, least-privilege user-mode layer. Windows and Linux retain kernel, scheduling, physical-memory, paging, driver, and OS-security authority. Windows runtime work exists; Linux inventory and telemetry are prototype-level, and the complete Navy hardening workflow remains proposed work. No Defender disablement, kernel replacement, unrelated-process termination, or global paging manipulation.
 
 The authoritative next-generation design is [BCT Computer Next-Generation Architecture Specification](BCT_COMPUTER_NEXT_GENERATION_SPEC.md).
 
@@ -31,11 +31,14 @@ No component receives unrestricted authority merely because it coordinates anoth
 
 The observer must have a bounded resource budget. Never indiscriminately terminate or trim unrelated processes or manipulate Windows paging as a shortcut.
 
-## HOT / WARM / COLD Braid Scheduler
+## AVA Memory Braid
 
-- **HOT / RAM:** Active working set and bounded reconstructible cache.
-- **WARM / SSD:** Staged dependencies, indexes, intermediate data, and checkpoints.
-- **COLD / SSD or independent media:** Content-addressed objects, manifests, snapshots, and recovery history.
+AVA intelligence selects what to retrieve, retain, stage, and return to COLD. Candidate memory is stitched into the braid, placed in WARM verification pockets, staged on SSD, then passes three distinct Möbius gates in the selected order: certify, verify, validate. Only all-gates-passed memory enters HOT RAM. Any failure is quarantined. COLD retrieval re-enters the same pipeline. VAULT is a separate sealed evidence-anchor tier, not a fourth memory cache.
+
+- **HOT / RAM:** Verified active memory only.
+- **WARM / SSD:** Verification-pocket staging, not trusted until admission passes.
+- **COLD / durable SSD or Supabase:** Long-term archive; retrieval must re-enter admission.
+- **VAULT / sealed evidence store:** Append-only anchors and witness checkpoints.
 
 Tier movement is transactional: identify object and dependencies, verify source, stage destination, verify destination, journal, commit, and release the old copy only when policy permits. SSD is not equivalent to RAM. Exact storage accounting includes data, replicas, metadata, and journals.
 
@@ -84,3 +87,17 @@ Every test run records commit SHA, runtime version, OS build, Python version, ha
 ## Claims discipline
 
 No “no freezes,” “hacker-proof,” “tamper-proof,” “zero data loss,” or system-wide protection claims without a defined threat model and specific reproducible evidence. Publish negative and inconclusive results. Documentation is not implementation evidence.
+
+
+## Navy topic alignment: DON27BZ02-NV010
+
+The Navy's primary deliverable is an automated Linux attack-surface reduction and hardening workflow:
+- inventory installed packages, services, dependencies, versions, configuration, and runtime behavior;
+- compare against an approved mission profile and identify removable functionality;
+- show dependency impact and obtain authorization before removal/disablement;
+- harden remaining services/configuration;
+- regression-test required mission functions;
+- measure before/after hardening with a defensible scoring method and security/penetration tests;
+- retain lifecycle baselines, detect unauthorized drift, and support controlled rollback.
+
+Current code only adds read-only package/service inventory and a profile-alignment score. It does not yet remove packages, disable services, resolve full dependency graphs, harden the host, or run penetration tests. These are the next Navy-specific engineering releases.

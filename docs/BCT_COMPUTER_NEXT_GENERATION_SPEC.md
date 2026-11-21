@@ -5,7 +5,7 @@
 **Date:** 2026-11-18  
 **Product:** BCT Computer  
 **Technology:** Braided Computation Topology (BCT)  
-**Platform boundary:** A user-mode layer above Windows. Windows remains the operating system and retains kernel, scheduling, physical-memory, paging, driver, and platform-security authority.
+**Platform boundary:** Cross-platform, least-privilege user-mode runtime. Windows and Linux retain their own kernel, scheduler, memory-manager, paging, driver, and platform-security authority. Windows runtime work exists; Linux inventory/telemetry are prototype-level, and the full Linux hardening workflow is proposed work.
 
 ## 1. Mission
 
@@ -21,8 +21,8 @@ The initial target includes constrained computers such as systems with 8 GB RAM 
 
 ## 2. Non-negotiable system boundaries
 
-- BCT does not replace or patch the Windows kernel.
-- BCT does not claim to control Windows paging or the global memory manager.
+- BCT does not replace or patch the host operating-system kernel.
+- BCT does not claim to control Windows paging or the Linux kernel memory manager.
 - Initial runtime is least-privilege and user-mode.
 - No automatic termination, trimming, or modification of unrelated processes.
 - No disabling Microsoft Defender or weakening Windows security controls.
@@ -76,7 +76,7 @@ Repeating the same hash operation three times does not create three independent 
 ## 4. Resource Governor
 
 ### Stage A: Observe-only
-Collect supported Windows telemetry before taking action:
+Collect supported Windows and Linux telemetry through OS-specific adapters before taking action:
 - available physical memory;
 - committed bytes and commit limit;
 - page-fault and paging indicators;
@@ -90,7 +90,7 @@ Telemetry records must include sampling interval, source, units, timestamp, miss
 Produce a recommendation with evidence, expected benefit, risk, expiry, and rollback. No workload changes occur in this stage.
 
 ### Stage C: Controlled execution
-Only manage workloads BCT launched or explicitly enrolled for management. Prefer documented Windows Job Objects and supported APIs. Apply bounded throttling, pause noncritical staging, reduce BCT-owned optional caches, or defer background scans.
+Only manage workloads BCT launched or explicitly enrolled for management. Prefer documented Windows Job Objects or Linux cgroups v2, only for BCT-owned/enrolled workloads and only after platform-specific safety tests. Apply bounded throttling, pause noncritical staging, reduce BCT-owned optional caches, or defer background scans.
 
 Never indiscriminately terminate or trim unrelated processes. Never manipulate the Windows page file as an optimization shortcut.
 
@@ -106,11 +106,26 @@ Never indiscriminately terminate or trim unrelated processes. Never manipulate t
 
 | Tier | Backing | Intended contents | Constraints |
 |---|---|---|---|
-| HOT | RAM | Active working set and bounded reconstructible cache | Strict memory budget; evict only policy-approved data |
-| WARM | SSD | Staged dependencies, indexes, intermediate data, checkpoints | SSD latency remains; dependencies and durability must be tracked |
-| COLD | SSD and/or independent external media | Content-addressed objects, manifests, snapshots, recovery history | Same-device copies are not independent backups |
+| HOT | RAM | Active memory admitted only after the full local admission path | Strict memory budget; verified active set only |
+| WARM | SSD verification pockets | Candidate memory stitched into the braid and staged for Möbius gate evaluation | Not trusted/HOT until certify, verify, and validate all pass |
+| COLD | Durable SSD/Supabase archive | Long-term memory and history; retrieval must re-enter the same gates | Durable source, not automatic trust |
+| VAULT | Sealed evidence storage / shared anchor chain | Sealed, append-only anchor records and witness checkpoints | Separate evidence-anchor tier, not a shortcut around memory admission |
 
-### 5.1 Transactional tier movement
+### 5.1 AVA memory selection and Möbius admission
+
+AVA intelligence decides which memory is needed next, what remains active, what is staged, and what returns to COLD. It cannot bypass the admission boundary.
+
+1. AVA selects a memory candidate and records its identity, provenance, policy, and dependencies.
+2. Stitch the candidate into the memory braid and load it into WARM verification pockets.
+3. Stage the candidate on SSD.
+4. Run the three distinct Möbius gates in the currently selected order: certify, verify, validate. Each emits its own evidence result.
+5. Only a candidate passing all three may enter HOT RAM. Any failure quarantines it and blocks HOT admission.
+6. COLD retrieval re-enters the same pipeline. Demotion removes active RAM residency without deleting durable COLD data.
+7. VAULT stores sealed evidence anchors separately from the COLD memory archive.
+
+The current local reference implementation has a metadata-completeness certify gate, SHA-256 content verification, freshness/schema/dependency validation, quarantine, and a local hash-chained gate ledger. It does not yet implement signature verification or an independent witness.
+
+### 5.2 Transactional tier movement
 
 1. Assign an object ID and transaction ID.
 2. Resolve and record dependencies.
@@ -284,3 +299,50 @@ A test proves only the behavior it actually exercises. Simulated RAM pressure is
 Do not claim “no freezes,” “hacker-proof,” “tamper-proof,” “zero data loss,” “autonomous self-healing,” or system-wide protection without a defined threat model and evidence that specifically supports the claim.
 
 Use “prototype,” “designed to,” and “measured in this environment” where appropriate. Publish negative and inconclusive results. No release gate is passed by documentation alone.
+
+
+## 14. OASIS, Stitch, Clip Bricks, and AVA
+
+BCT is the verification/promotion/recovery topology underneath OASIS. OASIS is AVA's governed operating environment; Stitch supplies controlled connectivity; Bricks supply capabilities; Clips are admissible connection contracts. AVA is the orchestration/intelligence hub, not an unrestricted authority. Apps such as Talent Agent Plus, Jay's Graphic Arts, and the Resilience Console are Clip Bricks connected through governed interfaces.
+
+A Clip Brick contract must include identity/version/publisher, declared capabilities, typed inputs/outputs, permissions/dependencies, required strands/junctions, promotion policy, invariants, memory/evidence/recovery policies, failure modes, resource limits, SBOM/build provenance, and certification state. A Brick handshake must authenticate, validate manifest/schema, check compatibility and permissions, stage/sandbox, run conformance tests, create a rollback checkpoint, issue a scoped lease, and only then activate.
+
+## 15. BCT strand and gate schemas
+
+Do not conflate the project's different strand models:
+- AVA Braided Mind: 66 strands in 22 triads.
+- BCT-66 cache: 54 predictor strands (3 directions × 3 strides × 3 locality classes × 2 velocity states), plus 9 anchor knots and 3 group anchors.
+- Trinium visual form: 6 carriers × 11 sub-strands, Prime Shift 11.
+- Sovereign field form: 12 strands G/H/R/K/W/F/Q/D/T/E/C/P.
+
+The 66-line room drawing is only a static reference until a specific schema/version and live event mapping are selected. A braid crossing is an evidenced interaction between persistent functional strands; ordinary pipeline handoffs are stage transitions, not crossings.
+
+The six-layer action gate (identity, schema, crypto, braid, transaction, audit) is separate from the memory pipeline's three Möbius admission gates (certify, verify, validate). Supabase's existing AVA append_memory RPC applies the six-layer database gate; the BCT local memory pipeline enforces the separate three-gate RAM admission boundary.
+
+## 16. Navy DON27BZ02-NV010 fit
+
+The primary Navy topic deliverable is Linux attack-surface reduction, not a generic resilience dashboard:
+1. Inventory installed packages, services, dependencies, versions, configuration, and runtime behavior.
+2. Identify functionality unnecessary for the approved mission profile without breaking required mission functions.
+3. Propose removal/disablement with dependency impact and explicit approval.
+4. Harden remaining services/configuration.
+5. Run required-function regression tests and security/penetration tests.
+6. Produce before/after inventory, hardening score methodology, raw evidence, and lifecycle baseline.
+7. Detect unauthorized drift and support controlled rollback.
+
+The current BCT increment implements read-only package/service inventory and a profile-alignment review score only. It does not remove or disable packages, resolve full dependency graphs, harden Linux, or perform penetration tests. Linux adaptation and the complete Navy workflow remain engineering work, not an existing capability.
+
+
+## 17. Phoenix Patrol, Offline Trio, and sectional recovery
+
+The intended design has three cubic-inspired Offline Trio nodes in a triangular arrangement. They communicate bidirectionally and share authenticated awareness: one node performs the scheduled scan and all three receive the result. Shared awareness must not permit one compromised node to poison the others; peer messages require authenticated identity, freshness, replay protection, explicit quorum/degraded-mode policy, and independently held evidence.
+
+- Phoenix Patrol is the monitoring and recovery coordinator for the Offline Trio and sectional setback system.
+- Sectional checkpoints are scheduled every five minutes.
+- A rotating Offline Trio node wakes every fifteen minutes, scans the enrolled system/data, shares its report with the other two nodes, then returns to its low-power/sleep state. The active role rotates.
+- Each node is designed to hold a preconfigured emergency recovery capsule/environment. The capsule supplies the recovery environment and instructions; mission/system data is restored from a separately verified healthy checkpoint.
+- Recovery flow: observe → detect → preserve evidence → quarantine the affected scope → analyze without trusting suspect state → select a fresh/authentic checkpoint → stage restore → independently validate → rejoin only after required authorization and verification.
+- The three nodes are not independent failure domains merely because they are separate processes. Physical, credential, storage, network, and administrative separation must be tested before quorum or independent-witness claims.
+- The founder's stated "99.9" activation condition remains unresolved: the metric and threshold semantics must be defined before implementation. Do not silently interpret it as health, integrity, availability, or probability.
+
+**Current implementation status:** the repository has a Watchdog prototype and recovery-related components/specifications, but it does not yet implement this complete three-node shared-awareness runtime, the 5-minute scheduler, the 15-minute rotating scan, emergency capsules, or verified sectional restore. The three rooms must display these as not implemented until the runtime and fault-injection tests exist.

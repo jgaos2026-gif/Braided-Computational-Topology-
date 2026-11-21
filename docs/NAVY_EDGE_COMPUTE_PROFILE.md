@@ -24,7 +24,7 @@ BCT Computer is being developed for constrained, heterogeneous computers that mu
 1. **Windows/Linux host adapter:** read-only telemetry and supported OS interfaces. The host OS retains kernel, scheduler, paging, driver, and security authority.
 2. **AVA Intelligence:** plans and prioritizes work using measured pressure, task priority, estimated peak memory, deadlines, and offline/connected state. AVA cannot grant itself privileges.
 3. **SBT800 Resource Governor:** bounded resource budgets and pressure policy. Observe and recommend first; execution is limited to explicitly enrolled AVA/BCT workloads.
-4. **SB712 Memory Braid:** HOT bounded RAM cache, WARM SSD staging/cache, COLD durable content-addressed state. Transfers are journaled and verified before promotion.
+4. **AVA Memory Braid:** AVA selects memory; the candidate is stitched into the braid, loaded into WARM verification pockets, staged on SSD, and passed through certify/verify/validate Möbius gates before HOT RAM admission. Failed candidates are quarantined; COLD retrieval re-enters the same path. VAULT is a separate sealed evidence-anchor tier.
 5. **SB689 Admission Gate:** validates identity, scope, freshness, policy, and approval for state-changing requests.
 6. **SB690 Transaction Broker:** stages, journals, commits, or rolls back approved operations.
 7. **SB688 Integrity/Containment Spine:** verifies enrolled state and records/contains only within authorized scope.
@@ -43,13 +43,16 @@ The disconnected mode must be useful without pretending it has independent witne
 
 ## Memory policy
 
-- Reserve an OS headroom floor that is configurable per hardware profile.
-- Assign per-class budgets: AVA reasoning, model runtime, interactive services, background indexing, proof scans, and synchronization.
+- AVA intelligence decides what memory is needed next, what remains HOT, what is staged in WARM, and what returns to COLD.
+- A candidate must traverse braid -> verification pockets -> SSD -> Möbius certify/verify/validate gates before HOT admission.
+- A failed gate quarantines the candidate; no bypass or self-certification.
+- COLD retrieval re-enters the same gates; durable COLD data is not automatically trusted.
+- VAULT holds sealed evidence anchors separately from memory tiers.
+- Reserve an OS headroom floor configurable per hardware profile.
+- Assign per-class budgets for AVA reasoning, model runtime, interactive services, background indexing, proof scans, and synchronization.
 - Admit work using conservative peak working-set estimates, not model-file size.
 - Queue or reduce concurrency before memory pressure becomes critical.
-- Keep reconstructible caches bounded and discardable.
-- Persist durable state through BraidStore; never treat WARM or HOT as the only copy.
-- Do not evict original user or mission data as a memory optimization.
+- Never evict original user or mission data as a memory optimization.
 - Do not promise that SSD staging makes an oversized model fit in RAM.
 
 ## Security and deployment boundary
@@ -72,3 +75,10 @@ This prototype is not approved for classified, controlled unclassified, operatio
 ## Current implementation boundary
 
 The current feature branch provides host memory sampling, recommendations, conservative AVA task admission, bounded AVA cache, and an explicit HOT/WARM/COLD BraidStore API. It does not yet implement cgroups v2, Windows Job Objects, automatic dependency-aware tier scheduling, distributed witnesses, offline authenticated synchronization, or Navy deployment controls. Those remain release gates, not implied features.
+
+
+## Navy DON27BZ02-NV010: primary problem mapping
+
+The Navy topic's central work is automated Linux attack-surface reduction and hardening: inventory software/services/dependencies; determine what is unnecessary against a mission profile; remove/disable only approved components; harden what remains; regression-test mission functions; produce before/after scoring and penetration-test evidence; retain baselines, drift detection, and controlled rollback.
+
+The current BCT Computer code includes read-only package/service inventory and profile review only. Automated dependency analysis, approved removal/disablement, Linux hardening, mission regression, defensible security scoring, and penetration testing remain unimplemented. BCT integrity, evidence, memory, and recovery are differentiators around that central deliverable, not substitutes for it.
