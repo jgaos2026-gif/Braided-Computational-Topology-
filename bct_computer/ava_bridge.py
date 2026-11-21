@@ -1,0 +1,63 @@
+"""Small AVA-facing adapter for governed task admission and bounded memory.
+
+AVA supplies task estimates and calls complete() when work ends. This adapter
+does not introspect or control unrelated processes and does not run tasks itself.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from .governor import BoundedCache, WorkloadGate, recommendations, sample_system
+
+
+class AVAResourceBridge:
+    def __init__(
+        self,
+        *,
+        workload_budget_bytes: int,
+        host_reserve_bytes: int,
+        cache_budget_bytes: int,
+        cache_max_items: int = 128,
+    ):
+        self.gate = WorkloadGate(workload_budget_bytes, reserve_bytes=host_reserve_bytes)
+        self.cache = BoundedCache(cache_budget_bytes, max_items=cache_max_items)
+
+    def assess(self) -> dict[str, Any]:
+        sample = sample_system()
+        return {"sample": sample, "recommendations": recommendations(sample)}
+
+    def request_capacity(self, task_id: str, estimated_peak_bytes: int) -> dict[str, Any]:
+        sample = sample_system()
+        available = sample["memory"].get("available_bytes")
+        decision = self.gate.admit(task_id, estimated_peak_bytes, available)
+        return {
+            **decision,
+            "sampled_at": sample["timestamp_utc"],
+            "available_bytes_at_admission": available,
+            "policy": "AVA-managed workload admission only; no OS process control",
+        }
+
+    def complete(self, task_id: str) -> int:
+        return self.gate.release(task_id)
+
+    def cache_get(self, key: str) -> Any | None:
+        return self.cache.get(key)
+
+    def cache_put(self, key: str, value: Any, estimated_size_bytes: int) -> list[str]:
+        """Store reconstructible data only. Returned keys were evicted or rejected."""
+        return self.cache.put(key, value, estimated_size_bytes)
+
+    def pressure_response(self) -> dict[str, Any]:
+        sample = sample_system()
+        items = recommendations(sample)
+        critical = any(x["level"] == "critical" for x in items)
+        warning = any(x["level"] == "warning" for x in items)
+        evicted = self.cache.clear() if critical else []
+        return {
+            "sample": sample,
+            "recommendations": items,
+            "optional_work_allowed": not (critical or warning),
+            "cache_released": critical,
+            "cache_evicted_keys": evicted,
+            "note": "Only this bridge's reconstructible cache is released; no other process or OS memory is modified.",
+        }
