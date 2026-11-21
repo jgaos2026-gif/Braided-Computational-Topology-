@@ -185,6 +185,33 @@ class SilenceMeshTests(unittest.TestCase):
         with self.assertRaises(SilenceMeshError):
             mesh.add_node("good")
 
+    def test_accepted_payload_is_detached_from_sender(self):
+        mesh = SilenceMesh.grid(1, 2)
+        payload = {"nested": {"value": 1}}
+        mesh.send("n0_0", "n0_1", payload)
+        payload["nested"]["value"] = 999
+        self.assertEqual(mesh.nodes["n0_1"].inbox[0][1]["nested"]["value"], 1)
+
+    def test_extra_envelope_fields_are_rejected(self):
+        mesh = SilenceMesh.grid(1, 2, reject_threshold=100)
+        membrane = mesh.membranes[("n0_0", "n0_1")]
+        env = membrane.seal({"ok": True})
+        env["untrusted_extension"] = "ambiguous"
+        mesh._deliver(membrane, env)
+        self.assertEqual(mesh.ledger.of_kind("DROP")[-1]["data"]["reason"], "schema")
+
+    def test_invalid_evidence_chain_blocks_mutations(self):
+        mesh = SilenceMesh.grid(1, 2)
+        mesh.nodes["n0_0"].level = 80
+        mesh.ledger.entries[0]["data"]["id"] = "tampered"
+        before = mesh.total()
+        self.assertEqual(mesh.flow_step(), 0.0)
+        mesh.send("n0_0", "n0_1", {"must": "not arrive"})
+        self.assertEqual(mesh.nodes["n0_1"].inbox, [])
+        self.assertEqual(mesh.total(), before)
+        with self.assertRaises(RuntimeError):
+            mesh.isolate("n0_0")
+
     def test_concurrent_sends_keep_ledger_valid(self):
         import concurrent.futures
         mesh = SilenceMesh.grid(1, 2, reject_threshold=1000)
