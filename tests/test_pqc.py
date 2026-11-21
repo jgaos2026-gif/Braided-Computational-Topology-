@@ -1,4 +1,5 @@
 import unittest
+from cryptography.exceptions import InvalidTag
 from bct_computer.pqc import (
     SIGNATURE_SUITE, canonical_bytes, decapsulate, encapsulate, open_envelope, seal_for_recipient,
     generate_kem_keypair, generate_signing_keypair, self_test, sign_payload, verify_payload,
@@ -43,14 +44,14 @@ class PostQuantumBoundaryTests(unittest.TestCase):
         private, public = generate_kem_keypair()
         envelope = seal_for_recipient(public, b"secret BCT evidence", b"record-7")
         self.assertEqual(open_envelope(private, envelope, b"record-7"), b"secret BCT evidence")
-        with self.assertRaises(Exception):
+        with self.assertRaises(InvalidTag):
             open_envelope(private, envelope, b"wrong-associated-data")
         changed = dict(envelope)
         import base64
         raw = bytearray(base64.b64decode(changed["ciphertext"]))
         raw[-1] ^= 1
         changed["ciphertext"] = base64.b64encode(raw).decode("ascii")
-        with self.assertRaises(Exception):
+        with self.assertRaises(InvalidTag):
             open_envelope(private, changed, b"record-7")
 
     def test_canonical_json_is_stable(self):
