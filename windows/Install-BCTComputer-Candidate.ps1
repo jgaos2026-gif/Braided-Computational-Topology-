@@ -11,8 +11,8 @@ function Require-Command([string]$Name) {
         throw "Required command missing: $Name"
     }
 }
-function Invoke-Checked([string]$Exe, [string[]]$Args, [string]$Failure) {
-    & $Exe @Args
+function Invoke-Checked([string]$Exe, [string[]]$Arguments, [string]$Failure) {
+    & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw $Failure }
 }
 
