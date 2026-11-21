@@ -49,7 +49,7 @@ This is a data-placement architecture. SSD is not equivalent to RAM, and the des
 - A second folder or partition on the same SSD is not an independent backup.
 - Human approval is required before restoring protected files.
 
-## Quick start
+## Quick start\n\nFor the current Windows and Linux AVA / BCT install sequence, use [the 2026-11-21 install runbook](docs/INSTALL_RUNBOOK_2026-11-21.md).
 
 Python 3.10+ is recommended. Core integrity functions use the standard library.
 
