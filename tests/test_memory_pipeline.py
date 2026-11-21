@@ -38,6 +38,15 @@ class TestMemoryPipeline(unittest.TestCase):
             self.assertNotIn("second",p.hot)
             self.assertEqual(len(list(p.quarantine.glob("*.json"))),1)
 
+    def test_archive_stays_cold_until_ava_selects_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            archived=p.archive_verified(memory_id="candidate",payload={"x":1},provenance=prov())
+            self.assertTrue(archived["archived"]); self.assertEqual(archived["state"],"COLD")
+            self.assertNotIn("candidate",p.hot)
+            loaded=p.retrieve_cold_by_id("candidate",provenance=prov())
+            self.assertTrue(loaded["admitted"]); self.assertIn("candidate",p.hot)
+
     def test_identical_payloads_with_distinct_ids_keep_distinct_cold_identity(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d))
