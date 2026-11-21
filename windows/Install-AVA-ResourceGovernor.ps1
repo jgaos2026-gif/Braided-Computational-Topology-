@@ -24,20 +24,20 @@ if (-not (Test-Path $Python)) {
     if ($LASTEXITCODE -ne 0) { throw 'Virtual environment creation failed.' }
 }
 
+Push-Location $RepoRoot
+try {
+    & $Python -m unittest discover -s tests -v
+    if ($LASTEXITCODE -ne 0) { throw 'Tests failed. Installation stopped before code staging.' }
+} finally {
+    Pop-Location
+}
+
 $AppRoot = Join-Path $InstallRoot 'app'
 if (Test-Path $AppRoot) {
     throw "Code directory already exists: $AppRoot. Installer will not overwrite it. Back up and move that directory first."
 }
 New-Item -ItemType Directory -Path $AppRoot | Out-Null
 Copy-Item $PackageSource (Join-Path $AppRoot 'bct_computer') -Recurse
-
-Push-Location $RepoRoot
-try {
-    & $Python -m unittest discover -s tests -v
-    if ($LASTEXITCODE -ne 0) { throw 'Tests failed. Installation stopped before launcher creation.' }
-} finally {
-    Pop-Location
-}
 
 $Launcher = Join-Path $InstallRoot 'bct-governor.cmd'
 $LauncherText = "@echo off`r`npushd `"%~dp0app`"`r`n`"%~dp0.venv\Scripts\python.exe`" -m bct_computer.cli %*`r`nset RC=%ERRORLEVEL%`r
