@@ -1,5 +1,8 @@
 import unittest
 
+from unittest.mock import patch
+
+from bct_computer.ava_bridge import AVAResourceBridge
 from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, sample_system
 
 
@@ -55,6 +58,38 @@ class TestResourceGovernor(unittest.TestCase):
         cache = BoundedCache(max_bytes=4)
         self.assertEqual(cache.put("large", object(), 5), ["large"])
         self.assertEqual(cache.bytes, 0)
+
+    def test_ava_bridge_admission_and_release(self):
+        bridge = AVAResourceBridge(
+            workload_budget_bytes=1024, host_reserve_bytes=128,
+            cache_budget_bytes=256,
+        )
+        sample = {
+            "timestamp_utc": "2026-11-21T00:00:00Z",
+            "memory": {"available_bytes": 2048, "available_ratio": 0.5,
+                       "committed_bytes": None, "commit_limit_bytes": None},
+        }
+        with patch("bct_computer.ava_bridge.sample_system", return_value=sample):
+            decision = bridge.request_capacity("ava-task", 512)
+        self.assertTrue(decision["admitted"])
+        self.assertEqual(bridge.complete("ava-task"), 512)
+
+    def test_critical_pressure_releases_only_ava_cache(self):
+        bridge = AVAResourceBridge(
+            workload_budget_bytes=1024, host_reserve_bytes=128,
+            cache_budget_bytes=256,
+        )
+        bridge.cache_put("rebuildable-index", {"x": 1}, 32)
+        sample = {
+            "timestamp_utc": "2026-11-21T00:00:00Z",
+            "memory": {"available_bytes": 100, "available_ratio": 0.03,
+                       "committed_bytes": None, "commit_limit_bytes": None},
+        }
+        with patch("bct_computer.ava_bridge.sample_system", return_value=sample):
+            result = bridge.pressure_response()
+        self.assertTrue(result["cache_released"])
+        self.assertEqual(result["cache_evicted_keys"], ["rebuildable-index"])
+        self.assertEqual(bridge.cache.bytes, 0)
 
 
 if __name__ == "__main__":
