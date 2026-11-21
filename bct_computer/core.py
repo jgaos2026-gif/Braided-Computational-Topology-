@@ -1,6 +1,7 @@
 from __future__ import annotations
-import hashlib, hmac, json, os, secrets, shutil, tempfile
+import hashlib, hmac, json, os, secrets, shutil, tempfile, threading
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -29,6 +30,9 @@ def atomic_write(path: Path, data: bytes) -> None:
 def _canonical(data: Any) -> bytes:
     return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
+_LEDGER_LOCKS: dict[str, threading.RLock] = {}
+_LEDGER_LOCKS_GUARD = threading.Lock()
+
 def _is_reparse_or_link(path: Path) -> bool:
     if path.is_symlink():
         return True
@@ -53,6 +57,33 @@ def _relative_parts(value: str) -> tuple[str, ...]:
 class HashChainLedger:
     def __init__(self, path: Path):
         self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
+    @contextmanager
+    def _exclusive_lock(self):
+        key = str(self.lock_path.resolve())
+        with _LEDGER_LOCKS_GUARD:
+            thread_lock = _LEDGER_LOCKS.setdefault(key, threading.RLock())
+        with thread_lock:
+            with self.lock_path.open("a+b") as lock_file:
+                lock_file.seek(0, os.SEEK_END)
+                if lock_file.tell() == 0:
+                    lock_file.write(b"\x00"); lock_file.flush()
+                lock_file.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+                    try:
+                        yield
+                    finally:
+                        lock_file.seek(0)
+                        msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+                    try:
+                        yield
+                    finally:
+                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
     def _head(self) -> str:
         previous = "0" * 64
         if not self.path.exists(): return previous
@@ -68,19 +99,21 @@ class HashChainLedger:
                 previous = actual
         return previous
     def append(self, event: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
-        item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
-        canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        with self.path.open("a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
-        return item
+        with self._exclusive_lock():
+            item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
+            canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            with self.path.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
+            return item
     def verify(self) -> dict[str, Any]:
-        head = self._head()
-        count = 0
-        if self.path.exists():
-            with self.path.open("r", encoding="utf-8") as stream:
-                count = sum(1 for line in stream if line.strip())
-        return {"valid": True, "records": count, "head": head}
+        with self._exclusive_lock():
+            head = self._head()
+            count = 0
+            if self.path.exists():
+                with self.path.open("r", encoding="utf-8") as stream:
+                    count = sum(1 for line in stream if line.strip())
+            return {"valid": True, "records": count, "head": head}
 
 class IntegrityStore:
     """Explicitly enrolled directory monitor. Scans never alter source files."""
