@@ -41,3 +41,17 @@ Use precise language: “prototype,” “designed to,” and “measured in thi
 - Linux package/service inventory: implemented read-only; profile score is not a security score and no removal is performed.
 - Supabase evidence mirror: code and SQL migration added; live credentials, schema application, and remote sync remain unverified.
 - GitHub Actions: expanded to Windows/Linux and Python 3.12/3.14 matrix; actual workflow result must be checked after commit.
+
+
+## 2026-11-21 integration increment
+
+| Capability | Current status | Boundary |
+|---|---|---|
+| AVA memory braid | New local `MemoryBraid` prototype: COLD object persistence, SSD verification pockets, distinct certify/verify/validate gates, fail-closed HOT admission, quarantine, and event ledger | Certify uses caller-supplied HMAC key; not an independent signature, witness, full AVA selection engine, or multi-process memory service |
+| Linux platform inventory | Read-only package, systemd unit-file, and listening-socket inventory | Host command availability/permissions affect completeness; collection errors must remain visible |
+| Linux hardening assessment | Explicit policy compliance score and non-executing dependency-review plan | Not a universal security score; no package removal, service disabling, or penetration test |
+| Three-room web console | Static Control/Proof/Braid UI and loopback JSON API | Control telemetry is host-sourced; Proof ledger is local hash-chain evidence; Braid is structural until event-linked strand IDs exist |
+| Fault injection | Isolated staged-memory corruption test checks failed verification, quarantine, and zero HOT admission | Does not prove physical SSD, kernel, independent witness, or production Linux recovery |
+| Vercel | Static deployment configuration and frontend source added | No Vercel project connection, deployment URL, or production build verification until provider connection and deployment succeed |
+| Navy Linux hardening topic | Initial inventory and policy assessment code added | Automated removal, mission dependency inference, full hardening, scoring validation, and penetration testing remain open implementation and test gates |
+
