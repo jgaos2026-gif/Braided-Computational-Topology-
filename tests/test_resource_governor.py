@@ -19,7 +19,10 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertIn(sample["platform"]["system"], ("Windows", "Linux"))
         self.assertEqual(sample["observer"]["mode"], "read-only")
         self.assertFalse(sample["observer"]["external_process_control"])
-        self.assertIn("available_bytes", sample["memory"])\n        self.assertIn("page_faults", sample["memory"])\n        self.assertIn("busy_percent", sample["cpu"])\n
+        self.assertIn("available_bytes", sample["memory"])
+        self.assertIn("page_faults", sample["memory"])
+        self.assertIn("busy_percent", sample["cpu"])
+
     def test_eight_gb_profile_is_conservative_and_bounded(self):
         profile = resource_profile({"memory": {"total_bytes": 8 * 1024 ** 3}})
         self.assertEqual(profile["profile"], "balanced-8gb")
