@@ -89,7 +89,7 @@ The branch also adds `bct_computer/tier_store.py` with `BraidStore`:
 
 AVA can opt into this store through `AVAResourceBridge(state_root=...)`, then call `put_memory`, `get_memory`, `delete_memory`, and `braid_status`. This is an explicit API: it does not transparently capture or migrate arbitrary AVA Python objects. The AVA memory layer must deliberately route reconstructible state through it.
 
-**Security boundary:** BraidStore compresses but does not encrypt data. SHA-256 detects accidental corruption when the expected digest is trusted; it does not authenticate a local database that an administrator can rewrite. Do not store credentials, cryptographic keys, classified information, or other sensitive data in this prototype. Encryption with platform-protected keys, signed manifests, and an independent checkpoint witness are separate required work.
+**Security boundary:** On POSIX, BraidStore requires private 0700 state/cold directories and sets the SQLite database to 0600. On Windows it relies on inherited user-profile ACLs, which this prototype does not independently verify. BraidStore compresses but does not encrypt data. SHA-256 detects accidental corruption when the expected digest is trusted; it does not authenticate a local database that an administrator can rewrite. Do not store credentials, cryptographic keys, classified information, or other sensitive data in this prototype. Encryption with platform-protected keys, signed manifests, and an independent checkpoint witness are separate required work.
 
 
 ## Hardware-sized starting profile
