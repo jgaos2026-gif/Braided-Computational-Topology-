@@ -209,6 +209,8 @@ class BoundedCache:
         self.bytes += int(size_bytes)
         return evicted
 
-    def clear(self) -> None:
+    def clear(self) -> list[str]:
+        released = list(self._items.keys())
         self._items.clear()
         self.bytes = 0
+        return released
