@@ -1,7 +1,7 @@
 name: AVA Resource Governor
 on:
   push:
-    branches: [main, "feature/ava-cross-platform-resource-governor"]
+    branches: [main, "feature/ava-cross-platform-resource-governor", "feature/ava-os-workload-containment-v1"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,8 +21,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install BCT package in editable mode
         run: python -m pip install --no-deps -e .
-      - name: Run unit and host smoke tests
-        run: python -m unittest discover -s tests -v
+      - name: Run full test suite three consecutive times
+        run: python -c "import subprocess,sys; [subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'], check=True) for i in range(3)]"
       - name: CLI smoke test
         run: |
           python -m bct_computer.cli governor sample
