@@ -49,6 +49,22 @@ class TestMemoryPipeline(unittest.TestCase):
             with self.assertRaises(AdmissionRejected):
                 p.retrieve_cold("candidate",archived["sha256"],provenance=prov())
 
+    def test_hot_view_cannot_mutate_internal_memory(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            p.admit(memory_id="m",payload={"x":1},provenance=prov())
+            view=p.hot
+            with self.assertRaises(TypeError):
+                view["other"]={"payload":{"x":2}}
+            view["m"]["payload"]["x"]=99
+            self.assertEqual(p.hot["m"]["payload"]["x"],1)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission semantics")
+    def test_insecure_memory_root_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"insecure"; root.mkdir(); root.chmod(0o755)
+            with self.assertRaises(PermissionError): MemoryBraidPipeline(root)
+
     def test_archive_stays_cold_until_ava_selects_it(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d))
