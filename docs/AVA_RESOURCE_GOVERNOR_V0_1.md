@@ -68,7 +68,7 @@ Estimates must be conservative peak working-set estimates, not model file size. 
 - It does not yet move HOT/WARM/COLD objects transactionally.
 - It does not provide independent SB712 witnesses, remote attestation, a privileged service, kernel driver, or Navy accreditation.
 - Windows disk latency/queue telemetry is not implemented in this first release; Linux disk counters are cumulative counters, not latency measurements.
-- CPU telemetry is currently platform-specific load/counter data, not a complete cross-platform utilization time series.
+- CPU busy percentage is calculated from deltas after the first sample; Linux also reports load averages. These are host-wide counters, not per-process attribution. Windows disk latency/queue remains unavailable in this release.
 
 ## Validation required
 
