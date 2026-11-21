@@ -41,7 +41,7 @@ class TestSupabaseMemory(unittest.TestCase):
     def test_verified_supabase_page_archives_cold_without_auto_hot(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
-        client.recall_page=lambda after_seq,limit: [row] if after_seq==0 else []
+        client.recall_page=lambda after_seq,limit: {"chain":{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]},"rows":[row] if after_seq==0 else []}
         with tempfile.TemporaryDirectory() as d:
             pipeline=MemoryBraidPipeline(Path(d)/"memory")
             result=client.sync_verified_page(Path(d)/"witness.json",pipeline=pipeline)
@@ -51,7 +51,7 @@ class TestSupabaseMemory(unittest.TestCase):
     def test_tampered_local_witness_ledger_fails_closed(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
-        client.recall_page=lambda after_seq,limit:[row]
+        client.recall_page=lambda after_seq,limit:{"chain":{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]},"rows":[row] if after_seq==0 else []}
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/"witness.jsonl"; client.sync_verified_page(path)
             records=path.read_text().splitlines(); record=json.loads(records[0]); record["details"]["head"]="tampered"
