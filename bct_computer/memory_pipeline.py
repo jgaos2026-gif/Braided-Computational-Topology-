@@ -1,8 +1,9 @@
 """Fail-closed AVA memory admission: SSD pocket -> certify -> verify -> validate -> HOT."""
 from __future__ import annotations
-import hashlib, json, os, tempfile, uuid, time, threading
+import copy, hashlib, json, os, tempfile, uuid, time, threading
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable
 from .core import HashChainLedger
 
@@ -37,18 +38,30 @@ class MemoryBraidPipeline:
     def __init__(self, root: Path, *, max_age_seconds: int = 31536000, clock: Callable[[], float] = time.time):
         if max_age_seconds < 1: raise ValueError("max_age_seconds must be positive")
         self.root=Path(root).expanduser().resolve()
+        self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
+        if os.name=="posix" and (self.root.stat().st_mode & 0o077):
+            raise PermissionError("MemoryBraidPipeline root must be private (mode 0700) on POSIX")
         self.warm,self.cold,self.quarantine=(self.root/n for n in ("warm_pockets","cold","quarantine"))
-        for d in (self.warm,self.cold,self.quarantine): d.mkdir(parents=True,exist_ok=True,mode=0o700)
+        for d in (self.warm,self.cold,self.quarantine):
+            d.mkdir(parents=True,exist_ok=True,mode=0o700)
+            if os.name=="posix" and (d.stat().st_mode & 0o077):
+                raise PermissionError("MemoryBraidPipeline directories must be private (mode 0700) on POSIX")
         self.max_age_seconds,self.clock=max_age_seconds,clock
-        self.hot: dict[str,dict[str,Any]]={}; self.events:list[dict[str,Any]]=[]
+        self._hot: dict[str,dict[str,Any]]={}; self.events:list[dict[str,Any]]=[]
         self._event_lock=threading.RLock()
         self.ledger=HashChainLedger(self.root/"gate-evidence.jsonl")
+
+    @property
+    def hot(self):
+        """Read-only snapshot; callers cannot mutate the internal HOT index."""
+        return MappingProxyType(copy.deepcopy(self._hot))
 
     def _gate(self,name:str,passed:bool,reason:str,digest:str)->dict[str,Any]:
         event={"gate":name,"passed":bool(passed),"reason":reason,"sha256":digest,
                "timestamp_utc":datetime.now(timezone.utc).isoformat()}
         with self._event_lock:
             self.events.append(event)
+            if len(self.events)>1000: del self.events[:-1000]
             self.ledger.append("MEMORY_GATE",event)
         return event
 
@@ -99,7 +112,7 @@ class MemoryBraidPipeline:
             if pocket.exists(): os.replace(pocket,target)
             raise
         if admit_hot:
-            self.hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
+            self._hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
                                  "dependencies":dependencies,"pocket_id":pocket_id}
             result.update({"admitted":True,"archived":False,"hot_admitted":True,"state":"HOT"})
         else:
@@ -157,8 +170,8 @@ class MemoryBraidPipeline:
         envelope=json.loads(matches[0].read_text(encoding="utf-8"))
         return self.retrieve_cold(memory_id,envelope["sha256"],provenance=provenance,dependencies=dependencies)
 
-    def demote(self,memory_id:str)->bool: return self.hot.pop(memory_id,None) is not None
+    def demote(self,memory_id:str)->bool: return self._hot.pop(memory_id,None) is not None
     def status(self)->dict[str,int]:
-        return {"hot_items":len(self.hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
+        return {"hot_items":len(self._hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
                 "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
                 "gate_events":len(self.events)}
