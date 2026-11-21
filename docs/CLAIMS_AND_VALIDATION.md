@@ -17,7 +17,7 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 | Independent SB712 quorum | Architecture proposal only | Separate identities/failure domains, witness compromise/unavailability/conflict tests |
 | AVA authority separation | Architecture proposal only | Authenticated requests, SB689 policy enforcement, SB690 transaction checks, least-privilege tests |
 | Interactive Control/Proof/Braid Rooms | Read-only loopback dashboard implemented with one state response, verified local event ledgers, and static topology reference. Not yet a full authenticated interactive runtime; BCT-66 drawing is static. | Authenticated local service, live runtime event bus, role checks, authorized controls, fault injection, stale-data behavior, emergency stop |
-| Protection from hackers | Not established | Threat model, penetration test, Windows hardening review, independent security audit |
+| Post-quantum cryptographic primitives | FIPS 204 ML-DSA-65 + Ed25519 mandatory dual signatures; FIPS 203 ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM envelope API; downgrade checks and unit tests added. Not yet wired through all components; no FIPS 140 validation or independent interoperability test. | Actual CI run, end-to-end signed ledger/checkpoint/memory integrations, protected key custody, rotation/revocation, replay tests, independent implementation interoperability, and security audit. |\n| Protection from hackers | Not established | Threat model, penetration test, Windows hardening review, independent security audit |
 | Zero data loss | Not claimed | Defined failure model and durability testing; absolute zero loss cannot be guaranteed |
 
 ## Required evidence discipline
@@ -46,7 +46,7 @@ Use precise language: “prototype,” “designed to,” and “measured in thi
 - Linux profile assessment is read-only; its score is explicitly profile alignment, not security effectiveness. Package removal, dependency resolution, host hardening, mission regression, and penetration testing remain unimplemented.
 - The Supabase AVA memory adapter uses the existing ava schema and a database-locked cursor snapshot RPC; client code checks entry IDs/hashes and a local prior-head ledger before archiving to COLD. Live credentials, migration application, and live database verification are not confirmed.
 - Phoenix Patrol / Offline Trio full runtime, 5-minute sectional scheduler, 15-minute rotating scan, emergency capsules, and independent SB712 quorum remain unimplemented.
-- GitHub Actions Windows/Linux × Python 3.12/3.14 jobs were created, but the attempted run failed before any job steps because no runner was assigned. No CI test result is available; do not report a pass.
+- GitHub Actions Windows/Linux × Python 3.12/3.14 jobs were created. The earlier run failed before job steps because no runner was assigned. A new run after dependency/PQC changes is required; no CI test result is available until steps execute and finish.
 
 
 - The Supabase AVA memory adapter uses the existing ava schema and cursor RPC migration. Live credentials, migration application, and live database verification are not confirmed.
