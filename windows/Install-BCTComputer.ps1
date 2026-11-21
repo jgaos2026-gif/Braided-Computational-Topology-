@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'JGA\BCTComputer'), [switch]$SkipTests)
+param([string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'JGA\BCTComputer'), [string]$ExpectedBranch = 'bct-install-stabilization-20261121', [switch]$SkipTests)
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 function Need([string]$Name) { if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) { throw "Required command missing: $Name" } }
 if ($env:OS -ne 'Windows_NT') { throw 'Windows is required.' }
@@ -8,10 +8,10 @@ $v=& py -3 -c "import sys; print('%d.%d' % sys.version_info[:2])"; if ($LASTEXIT
 if ([version]$v -lt [version]'3.10') { throw "Python 3.10+ required; found $v" }
 $repo=Split-Path -Parent $PSScriptRoot
 $remote=& git -C $repo remote get-url origin; if ($LASTEXITCODE -ne 0 -or $remote -notmatch 'github\.com[:/]jgaos2026-gif/Braided-Computational-Topology-?\.git$') { throw "Unexpected repository origin: $remote" }
-$branch=& git -C $repo branch --show-current; if ($branch -ne 'main') { throw "Expected main, found $branch" }
+$branch=& git -C $repo branch --show-current; if ($branch -ne $ExpectedBranch) { throw "Expected $ExpectedBranch, found $branch" }
 $dirty=& git -C $repo status --porcelain; if ($LASTEXITCODE -ne 0) { throw 'Could not inspect working-tree status.' }; if ($dirty) { throw 'Working tree has local changes. Commit or safely stash them before installing.' }
-& git -C $repo fetch origin main; if ($LASTEXITCODE -ne 0) { throw 'GitHub connection/fetch failed.' }
-if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse origin/main)) { throw 'Checkout differs from origin/main. Review changes and fast-forward before installing.' }
+& git -C $repo fetch origin $ExpectedBranch; if ($LASTEXITCODE -ne 0) { throw 'GitHub connection/fetch failed.' }
+if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse ('origin/'+$ExpectedBranch))) { throw "Checkout differs from origin/$ExpectedBranch. Review changes and fast-forward before installing." }
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 $venv=Join-Path $InstallRoot '.venv'; if (-not (Test-Path $venv)) { & py -3 -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' } }
 $python=Join-Path $venv 'Scripts\python.exe'; & $python -m pip install --disable-pip-version-check -e $repo; if ($LASTEXITCODE -ne 0) { throw 'BCT package or required cryptographic dependency installation failed.' }; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
