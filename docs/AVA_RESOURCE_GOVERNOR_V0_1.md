@@ -75,3 +75,18 @@ Estimates must be conservative peak working-set estimates, not model file size. 
 Run the test suite on both Windows and Linux. Then compare the same workload with and without AVA admission/cache policy, recording physical memory available, commit, page faults/swap, CPU, disk latency, task throughput, p50/p95 task latency, and application responsiveness. Include idle and sustained-load runs, cold/warm cache runs, and failure/restart cases.
 
 A reduction claim is valid only for the measured hardware, OS build, workload, and configuration. The next engineering increment is enforced resource ceilings for AVA-launched child workloads: Windows Job Objects and Linux cgroups v2, each with a fail-safe fallback and integration tests.
+
+
+## Explicit AVA memory braid storage
+
+The branch also adds `bct_computer/tier_store.py` with `BraidStore`:
+- **HOT:** bounded in-process LRU cache, measured by caller-supplied serialized byte size.
+- **WARM:** bounded SQLite SSD cache of compressed objects, evicted by least-recently-used timestamp.
+- **COLD:** content-addressed compressed object files, written through a temporary file and atomic replacement before the metadata transaction commits.
+- Reads verify the SHA-256 digest after decompression. A corrupt WARM cache entry is discarded and reconstructed from COLD; a corrupt or missing COLD object fails closed.
+- Updating a key writes a new content-addressed object and commits its metadata mapping. Old cold blobs are retained; garbage collection is intentionally not automatic.
+- Logical delete removes the key mapping and HOT cache entry but retains COLD bytes.
+
+AVA can opt into this store through `AVAResourceBridge(state_root=...)`, then call `put_memory`, `get_memory`, `delete_memory`, and `braid_status`. This is an explicit API: it does not transparently capture or migrate arbitrary AVA Python objects. The AVA memory layer must deliberately route reconstructible state through it.
+
+**Security boundary:** BraidStore compresses but does not encrypt data. SHA-256 detects accidental corruption when the expected digest is trusted; it does not authenticate a local database that an administrator can rewrite. Do not store credentials, cryptographic keys, classified information, or other sensitive data in this prototype. Encryption with platform-protected keys, signed manifests, and an independent checkpoint witness are separate required work.
