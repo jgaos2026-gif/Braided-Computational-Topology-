@@ -231,6 +231,8 @@ class SilenceMeshTests(unittest.TestCase):
         before = mesh.total()
         self.assertEqual(mesh.flow_step(), 0.0)
         mesh.send("n0_0", "n0_1", {"must": "not arrive"})
+        membrane = mesh.membranes[("n0_0", "n0_1")]
+        mesh._deliver(membrane, membrane.seal({"also": "blocked"}))
         self.assertEqual(mesh.nodes["n0_1"].inbox, [])
         self.assertEqual(mesh.total(), before)
         with self.assertRaises(RuntimeError):
