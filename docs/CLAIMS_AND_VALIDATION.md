@@ -9,9 +9,9 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 | Fewer freezes / improved responsiveness | Unproven target | Long-duration controlled workload trials with hangs, latency distributions, and failure counts |
 | HOT/WARM/COLD data placement | Policy description only; automatic scheduler not implemented | Transactional tier movement, dependency tests, interrupted-transfer recovery, and measured performance |
 | Better data integrity | Limited reference prototype | Adversarial mutation, path traversal, symlink/reparse-point, concurrency, crash, and Windows integration tests |
-| Independently authenticated evidence | Not implemented; local hash chain only | Signed checkpoints, protected signing keys, external witness, freshness/rollback tests |
-| Transactional snapshots | Not implemented; current snapshot path is not fully transactional | Crash/fault injection proving incomplete generations are never accepted |
-| Protected baseline history | Not implemented; re-enrollment needs authorization/versioning | Unauthorized re-enrollment rejection and auditable version/rollback tests |
+| Independently authenticated evidence | Not implemented; local hash chain plus local HMAC key in repair branch is not an independent trust domain | Protected signing keys, external witness, freshness/rollback tests |
+| Transactional snapshots | Repair branch stages generations and verifies content before promotion; local HMAC attestation is outside snapshot payload directory | Run regression suite and crash/fault injection; external witness and separate key failure domain remain unimplemented |
+| Protected baseline history | Repair branch adds explicit approval, mandatory reason, prior-manifest retention, and ledger event; not yet test-run | Run regression suite; add protected key/ACL and rollback tests before claiming resistance to state-directory compromise |
 | Quarantine containment | Evidence-copy behavior only; original is not isolated | Separate enforcement mechanism and tests proving access is restricted within authorized scope |
 | Self-healing | Narrow, operator-approved file restore only | Fault injection, independent recovery-source verification, sectional validation, approval gates, and rollback tests |
 | Independent SB712 quorum | Architecture proposal only | Separate identities/failure domains, witness compromise/unavailability/conflict tests |
