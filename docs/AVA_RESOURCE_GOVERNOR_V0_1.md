@@ -90,3 +90,17 @@ The branch also adds `bct_computer/tier_store.py` with `BraidStore`:
 AVA can opt into this store through `AVAResourceBridge(state_root=...)`, then call `put_memory`, `get_memory`, `delete_memory`, and `braid_status`. This is an explicit API: it does not transparently capture or migrate arbitrary AVA Python objects. The AVA memory layer must deliberately route reconstructible state through it.
 
 **Security boundary:** BraidStore compresses but does not encrypt data. SHA-256 detects accidental corruption when the expected digest is trusted; it does not authenticate a local database that an administrator can rewrite. Do not store credentials, cryptographic keys, classified information, or other sensitive data in this prototype. Encryption with platform-protected keys, signed manifests, and an independent checkpoint witness are separate required work.
+
+
+## Hardware-sized starting profile
+
+`python -m bct_computer.cli governor profile` reports a conservative profile from detected physical RAM. AVA can use `AVAResourceBridge.for_host(state_root=...)` to initialize those limits.
+
+For an 8 GB host, the initial profile is:
+- 512 MB maximum reserved AVA/BCT workload estimate;
+- 2 GB host headroom floor;
+- 128 MB transient reconstructible AVA cache;
+- 32 MB HOT state cache;
+- 256 MB WARM SSD cache.
+
+These are starting policy values, not measured optimal settings. They do not reserve physical RAM with the operating system and do not include the memory requirements of a separately running LLM. Tune only after measuring the actual machine and workload.
