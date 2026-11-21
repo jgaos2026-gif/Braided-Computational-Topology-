@@ -80,6 +80,12 @@ class AVAResourceBridge:
         if self.state_store is not None:
             self.state_store.close()
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
     def pressure_response(self) -> dict[str, Any]:
         sample = sample_system()
         items = recommendations(sample)
