@@ -36,7 +36,7 @@ The authoritative pipeline is:
 
 All three gates must pass before HOT admission. Failed candidates are quarantined and recorded. AVA is intended to decide what to load, retain, stage, or return to COLD; policy enforces the boundary. COLD retrieval re-enters the same pipeline.
 
-The current `MemoryBraid` implementation uses a caller-supplied HMAC key for its certify gate. This is not an independent digital signature, independent witness, or full AVA model/orchestration integration. The existing `tier_store.BraidStore` remains a separate bounded storage API; it must not be confused with the stricter gate-controlled admission path.
+The current `MemoryBraid` implementation verifies an externally prepared HMAC certificate; the store does not sign its own candidate. HMAC is symmetric, however, so the verifier key can also create certificates if compromised. Separate signer/verifier custody or asymmetric signatures are still required for a genuine independent trust boundary. This is not an independent witness or full AVA model/orchestration integration. The existing `tier_store.BraidStore` remains a separate bounded storage API; it must not be confused with the stricter gate-controlled admission path.
 
 SSD is not equivalent to RAM and cannot make an arbitrary large model fit into 8 GB. Performance improvement requires same-machine, same-workload measurement.
 
