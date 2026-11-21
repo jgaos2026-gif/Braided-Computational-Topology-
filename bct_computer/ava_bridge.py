@@ -5,8 +5,10 @@ does not introspect or control unrelated processes and does not run tasks itself
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
+from .tier_store import BraidStore
 from .governor import BoundedCache, WorkloadGate, recommendations, sample_system
 
 
@@ -18,9 +20,16 @@ class AVAResourceBridge:
         host_reserve_bytes: int,
         cache_budget_bytes: int,
         cache_max_items: int = 128,
+        state_root: Path | None = None,
+        hot_state_budget_bytes: int = 32 * 1024 * 1024,
+        warm_state_budget_bytes: int = 256 * 1024 * 1024,
     ):
         self.gate = WorkloadGate(workload_budget_bytes, reserve_bytes=host_reserve_bytes)
         self.cache = BoundedCache(cache_budget_bytes, max_items=cache_max_items)
+        self.state_store = (
+            BraidStore(state_root, hot_max_bytes=hot_state_budget_bytes, warm_max_bytes=warm_state_budget_bytes)
+            if state_root is not None else None
+        )
 
     def assess(self) -> dict[str, Any]:
         sample = sample_system()
@@ -46,6 +55,30 @@ class AVAResourceBridge:
     def cache_put(self, key: str, value: Any, estimated_size_bytes: int) -> list[str]:
         """Store reconstructible data only. Returned keys were evicted or rejected."""
         return self.cache.put(key, value, estimated_size_bytes)
+
+    def put_memory(self, key: str, value: Any) -> dict[str, Any]:
+        if self.state_store is None:
+            raise RuntimeError("state_root was not configured for this AVA bridge")
+        return self.state_store.put(key, value)
+
+    def get_memory(self, key: str) -> Any:
+        if self.state_store is None:
+            raise RuntimeError("state_root was not configured for this AVA bridge")
+        return self.state_store.get(key)
+
+    def delete_memory(self, key: str) -> bool:
+        if self.state_store is None:
+            raise RuntimeError("state_root was not configured for this AVA bridge")
+        return self.state_store.delete(key)
+
+    def braid_status(self) -> dict[str, Any]:
+        if self.state_store is None:
+            raise RuntimeError("state_root was not configured for this AVA bridge")
+        return self.state_store.status()
+
+    def close(self) -> None:
+        if self.state_store is not None:
+            self.state_store.close()
 
     def pressure_response(self) -> dict[str, Any]:
         sample = sample_system()
