@@ -22,7 +22,9 @@ jobs:
       - name: Run unit and host smoke tests
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
-        run: python -m bct_computer.cli governor sample
+        run: |
+          python -m bct_computer.cli governor sample
+          python -m bct_computer.cli governor profile
       - name: Validate and install on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -36,6 +38,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows install script failed.' }
           & (Join-Path $installRoot 'bct-governor.cmd') governor sample
           if ($LASTEXITCODE -ne 0) { throw 'Windows installed launcher failed.' }
+          & (Join-Path $installRoot 'bct-governor.cmd') governor profile
+          if ($LASTEXITCODE -ne 0) { throw 'Windows installed profile command failed.' }
       - name: Validate and install on Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -44,3 +48,4 @@ jobs:
           export BCT_GOVERNOR_HOME="$RUNNER_TEMP/bct-governor-install"
           bash linux/install-ava-resource-governor.sh
           "$BCT_GOVERNOR_HOME/bct-governor" governor sample
+          "$BCT_GOVERNOR_HOME/bct-governor" governor profile
