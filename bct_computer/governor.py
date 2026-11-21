@@ -163,11 +163,13 @@ class WorkloadGate:
             raise ValueError("task already admitted")
         if available_bytes is None:
             return {"admitted": False, "reason": "telemetry_unavailable", "task_id": task_id}
-        cap = min(self.budget_bytes, max(0, int(available_bytes) - self.reserve_bytes))
-        if self.reserved_bytes + requested_bytes > cap:
-            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "effective_cap_bytes": cap}
+        remaining_budget = max(0, self.budget_bytes - self.reserved_bytes)
+        host_headroom = max(0, int(available_bytes) - self.reserve_bytes)
+        remaining_capacity = min(remaining_budget, host_headroom)
+        if requested_bytes > remaining_capacity:
+            return {"admitted": False, "reason": "budget_or_host_headroom", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "requested_bytes": requested_bytes, "remaining_capacity_bytes": remaining_capacity}
         self._active[task_id] = int(requested_bytes)
-        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "effective_cap_bytes": cap}
+        return {"admitted": True, "reason": "within_budget", "task_id": task_id, "reserved_bytes": self.reserved_bytes, "remaining_capacity_bytes": remaining_capacity}
 
     def release(self, task_id: str) -> int:
         try:
