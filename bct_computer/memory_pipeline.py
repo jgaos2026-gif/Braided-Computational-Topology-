@@ -1,9 +1,10 @@
 """Fail-closed AVA memory admission: SSD pocket -> certify -> verify -> validate -> HOT."""
 from __future__ import annotations
-import hashlib, json, os, tempfile, uuid, time
+import hashlib, json, os, tempfile, uuid, time, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from .core import HashChainLedger
 
 class AdmissionRejected(RuntimeError):
     def __init__(self, gate: str, reason: str):
@@ -40,11 +41,16 @@ class MemoryBraidPipeline:
         for d in (self.warm,self.cold,self.quarantine): d.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.max_age_seconds,self.clock=max_age_seconds,clock
         self.hot: dict[str,dict[str,Any]]={}; self.events:list[dict[str,Any]]=[]
+        self._event_lock=threading.RLock()
+        self.ledger=HashChainLedger(self.root/"gate-evidence.jsonl")
 
     def _gate(self,name:str,passed:bool,reason:str,digest:str)->dict[str,Any]:
         event={"gate":name,"passed":bool(passed),"reason":reason,"sha256":digest,
                "timestamp_utc":datetime.now(timezone.utc).isoformat()}
-        self.events.append(event); return event
+        with self._event_lock:
+            self.events.append(event)
+            self.ledger.append("MEMORY_GATE",event)
+        return event
 
     def admit(self,*,memory_id:str,payload:dict[str,Any],provenance:dict[str,Any],
               expected_sha256:str|None=None,dependencies:list[str]|None=None)->dict[str,Any]:
@@ -57,8 +63,13 @@ class MemoryBraidPipeline:
         envelope={"memory_id":memory_id,"payload":payload,"provenance":provenance,"dependencies":dependencies,
                   "sha256":digest,"pocket_id":pocket_id}
         pocket=self.warm/(pocket_id+".json"); _atomic_write(pocket,canonical_bytes(envelope))
-        gates=[self._certify(provenance,digest),self._verify(pocket,digest,expected_sha256),
-               self._validate(payload,provenance,dependencies)]
+        try:
+            gates=[self._certify(provenance,digest),self._verify(pocket,digest,expected_sha256),
+                   self._validate(payload,provenance,dependencies)]
+        except Exception:
+            target=self.quarantine/(pocket_id+".json")
+            if pocket.exists(): os.replace(pocket,target)
+            raise
         result={"memory_id":memory_id,"pocket_id":pocket_id,"sha256":digest,"gates":gates,
                 "admitted":all(g["passed"] for g in gates)}
         if not result["admitted"]:
