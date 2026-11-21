@@ -32,6 +32,7 @@ assert_invariants.
 - Liquid transfers are blocked if the evidence chain is already invalid or the
   receiving membrane key has been corrupted.
 - Accepted payloads and ledger data are detached from caller-owned mutable objects.
+- Per-node inboxes and message payload sizes are bounded; overflow and oversized payloads are rejected and recorded rather than accumulating without limit.
 - Optional JSONL ledger persistence flushes and fsyncs each append; reload verifies
   the chain before accepting the ledger.
 
