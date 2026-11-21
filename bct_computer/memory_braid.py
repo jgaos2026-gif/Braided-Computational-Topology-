@@ -30,7 +30,7 @@ def _atomic_write(path,data):
 
 class MemoryBraid:
     """Explicit AVA-owned memory pipeline; no candidate reaches RAM before all gates pass."""
-    def __init__(self,root:Path,*,signing_key:bytes,hot_max_bytes=32*1024*1024,max_object_bytes=64*1024*1024):
+    def __init__(self,root:Path,*,signing_key:bytes,hot_max_bytes=32*1024*1024,max_object_bytes=64*1024*1024,ledger_path:Path|None=None):
         if not isinstance(signing_key,bytes) or len(signing_key)<32: raise ValueError("signing_key must be >=32 bytes and kept outside the state directory")
         if hot_max_bytes<1 or max_object_bytes<1: raise ValueError("memory limits must be positive")
         self.root=Path(root).expanduser().resolve(); self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -39,7 +39,7 @@ class MemoryBraid:
         for p in (self.cold,self.manifests,self.pockets,self.quarantine): p.mkdir(parents=True,exist_ok=True,mode=0o700)
         self._key=signing_key; self.hot_max_bytes=int(hot_max_bytes); self.max_object_bytes=int(max_object_bytes)
         self._hot=OrderedDict(); self._hot_bytes=0; self._lock=threading.RLock()
-        self.ledger=HashChainLedger(self.root/"no-trust-ledger.jsonl")
+        self.ledger=HashChainLedger(ledger_path or self.root/"no-trust-ledger.jsonl")
     def _manifest_path(self,key): return self.manifests/(hashlib.sha256(key.encode()).hexdigest()+".json")
     def _load_envelope(self,key):
         e=json.loads(self._manifest_path(key).read_text(encoding="utf-8"))
