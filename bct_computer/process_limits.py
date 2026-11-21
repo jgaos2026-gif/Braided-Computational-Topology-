@@ -56,14 +56,16 @@ class LinuxCgroupV2Scope:
         _validate_limits(memory_high_bytes, memory_max_bytes, pids_max)
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name):
             raise ValueError("scope name must be 1-64 safe filename characters")
-        if cpu_quota_us is not None and (isinstance(cpu_quota_us, bool) or cpu_quota_us <= 0):
-            raise ValueError("cpu_quota_us must be positive when supplied")
-        if cpu_period_us <= 0:
-            raise ValueError("cpu_period_us must be positive")
+        if cpu_quota_us is not None and (
+            isinstance(cpu_quota_us, bool) or not isinstance(cpu_quota_us, int) or cpu_quota_us <= 0
+        ):
+            raise ValueError("cpu_quota_us must be a positive integer when supplied")
+        if isinstance(cpu_period_us, bool) or not isinstance(cpu_period_us, int) or cpu_period_us <= 0:
+            raise ValueError("cpu_period_us must be a positive integer")
 
         self.root = Path(delegated_root).expanduser().resolve(strict=True)
-        if self.root == Path("/") or self.root == Path("/sys/fs/cgroup"):
-            raise ProcessLimitError("refusing a system cgroup root; supply an explicitly delegated child")
+        if self.root == Path("/") or self.root == Path("/sys/fs/cgroup") or self._is_cgroup_mountpoint(self.root):
+            raise ProcessLimitError("refusing a cgroup mount root; supply an explicitly delegated child")
         controllers_file = self.root / "cgroup.controllers"
         subtree_file = self.root / "cgroup.subtree_control"
         if not controllers_file.is_file() or not subtree_file.is_file():
@@ -89,16 +91,38 @@ class LinuxCgroupV2Scope:
             self.path.rmdir()
             raise ProcessLimitError("new cgroup did not expose cgroup-v2 controller files")
         child_available = set(child_controllers.read_text(encoding="ascii").split())
-        if not {"memory", "pids"}.issubset(child_available):
+        required_child = {"memory", "pids"} | ({"cpu"} if cpu_quota_us is not None else set())
+        if not required_child.issubset(child_available):
             self.path.rmdir()
-            raise ProcessLimitError("memory and pids controllers are not delegated to this scope")
+            raise ProcessLimitError("required controllers are not delegated to this scope: " + ", ".join(sorted(required_child - child_available)))
 
-        self._write_control("memory.high", str(memory_high_bytes))
-        self._write_control("memory.max", str(memory_max_bytes))
-        self._write_control("pids.max", str(pids_max))
-        if cpu_quota_us is not None:
-            self._write_control("cpu.max", f"{cpu_quota_us} {cpu_period_us}")
+        try:
+            self._write_control("memory.high", str(memory_high_bytes))
+            self._write_control("memory.max", str(memory_max_bytes))
+            self._write_control("pids.max", str(pids_max))
+            if cpu_quota_us is not None:
+                self._write_control("cpu.max", f"{cpu_quota_us} {cpu_period_us}")
+        except Exception:
+            try:
+                self.path.rmdir()
+            except OSError:
+                pass
+            raise
         self.closed = False
+
+    @staticmethod
+    def _is_cgroup_mountpoint(path: Path) -> bool:
+        try:
+            for line in Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines():
+                left, right = line.split(" - ", 1)
+                fields = right.split()
+                if fields and fields[0] == "cgroup2":
+                    mountpoint = left.split()[4].replace("\\040", " ")
+                    if Path(mountpoint).resolve() == path:
+                        return True
+        except (OSError, ValueError, IndexError):
+            pass
+        return False
 
     def _write_control(self, name: str, value: str) -> None:
         try:
@@ -329,7 +353,7 @@ def create_process_scope(
         return LinuxCgroupV2Scope(
             delegated_cgroup_root,
             name,
-            memory_high_bytes=memory_high_bytes or memory_max_bytes,
+            memory_high_bytes=memory_high_bytes if memory_high_bytes is not None else memory_max_bytes,
             memory_max_bytes=memory_max_bytes,
             pids_max=pids_max,
             cpu_quota_us=cpu_quota_us,
