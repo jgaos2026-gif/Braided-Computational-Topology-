@@ -276,6 +276,32 @@ class SilenceMeshTests(unittest.TestCase):
             with self.assertRaises(SilenceMeshError):
                 SilenceMesh(**kwargs)
 
+    def test_oversized_payload_rejected_before_mac_serialization(self):
+        mesh = SilenceMesh.grid(1, 2, max_payload_bytes=64)
+        membrane = mesh.membranes[("n0_0", "n0_1")]
+        with self.assertRaises(SilenceMeshError):
+            membrane.seal({"blob": "x" * 100})
+        inbound = {
+            "src": "n0_0", "dst": "n0_1", "ts": time.time(),
+            "nonce": "oversized", "payload": {"blob": "x" * 100}, "mac": "0" * 64,
+        }
+        self.assertIsNone(membrane.admit(inbound))
+        self.assertEqual(mesh.ledger.of_kind("DROP")[-1]["data"]["reason"], "payload_too_large")
+
+    def test_payload_depth_and_cycles_rejected(self):
+        mesh = SilenceMesh.grid(1, 2)
+        cyclic = {}
+        cyclic["self"] = cyclic
+        with self.assertRaises(SilenceMeshError):
+            mesh.membranes[("n0_0", "n0_1")].seal(cyclic)
+        nested = value = {}
+        for _ in range(34):
+            child = {}
+            value["next"] = child
+            value = child
+        with self.assertRaises(SilenceMeshError):
+            mesh.membranes[("n0_0", "n0_1")].seal(nested)
+
 
 if __name__ == "__main__":
     unittest.main()
