@@ -70,60 +70,54 @@ class TestResourceGovernor(unittest.TestCase):
 
     def test_braid_store_hot_warm_cold_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024)
-            self.addCleanup(store.close)
-            store.put("AVA.profile", {"name": "AVA", "version": 1})
-            self.assertEqual(store.get("AVA.profile"), {"name": "AVA", "version": 1})
-            status = store.status()
-            self.assertEqual(status["hot"]["items"], 1)
-            self.assertEqual(status["warm"]["items"], 1)
-            self.assertEqual(status["cold"]["logical_objects"], 1)
-            self.assertTrue(store.verify()["valid"])
+            with BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024) as store:
+                store.put("AVA.profile", {"name": "AVA", "version": 1})
+                self.assertEqual(store.get("AVA.profile"), {"name": "AVA", "version": 1})
+                status = store.status()
+                self.assertEqual(status["hot"]["items"], 1)
+                self.assertEqual(status["warm"]["items"], 1)
+                self.assertEqual(status["cold"]["logical_objects"], 1)
+                self.assertTrue(store.verify()["valid"])
 
     def test_braid_store_oversized_update_does_not_return_stale_hot_value(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = BraidStore(Path(tmp), hot_max_bytes=20, warm_max_bytes=0)
-            self.addCleanup(store.close)
-            store.put("k", {"v": 1})
-            large = {"v": "x" * 100}
-            store.put("k", large)
-            self.assertEqual(store.get("k"), large)
+            with BraidStore(Path(tmp), hot_max_bytes=20, warm_max_bytes=0) as store:
+                store.put("k", {"v": 1})
+                large = {"v": "x" * 100}
+                store.put("k", large)
+                self.assertEqual(store.get("k"), large)
 
     def test_braid_store_warm_corruption_falls_back_to_verified_cold(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024)
-            store.put("k", {"safe": True})
-            store.hot.clear()
-            store.db.execute("UPDATE warm_cache SET payload=?", (b"corrupt",))
-            store.db.commit()
-            self.assertEqual(store.get("k"), {"safe": True})
-            self.assertTrue(store.verify()["valid"])
-            store.close()
+            with BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024) as store:
+                store.put("k", {"safe": True})
+                store.hot.clear()
+                store.db.execute("UPDATE warm_cache SET payload=?", (b"corrupt",))
+                store.db.commit()
+                self.assertEqual(store.get("k"), {"safe": True})
+                self.assertTrue(store.verify()["valid"])
 
     def test_braid_store_cold_corruption_fails_verification(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = BraidStore(Path(tmp), hot_max_bytes=0 + 1, warm_max_bytes=0)
-            result = store.put("k", {"safe": True})
-            digest = result["sha256"]
-            store.close()
+            with BraidStore(Path(tmp), hot_max_bytes=1, warm_max_bytes=0) as store:
+                result = store.put("k", {"safe": True})
+                digest = result["sha256"]
             blob = Path(tmp) / "cold" / digest[:2] / (digest[2:] + ".z")
             blob.write_bytes(b"tampered")
-            reopened = BraidStore(Path(tmp), warm_max_bytes=0)
-            self.addCleanup(reopened.close)
-            with self.assertRaises(TierIntegrityError):
-                reopened.verify()
+            with BraidStore(Path(tmp), warm_max_bytes=0) as reopened:
+                with self.assertRaises(TierIntegrityError):
+                    reopened.verify()
 
     def test_braid_store_delete_keeps_content_addressed_blob(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = BraidStore(Path(tmp))
-            self.addCleanup(store.close)
-            result = store.put("temporary", [1, 2, 3])
-            digest = result["sha256"]
-            blob = Path(tmp) / "cold" / digest[:2] / (digest[2:] + ".z")
-            self.assertTrue(store.delete("temporary"))
-            self.assertTrue(blob.exists())
-            with self.assertRaises(KeyError):
-                store.get("temporary")
+            with BraidStore(Path(tmp)) as store:
+                result = store.put("temporary", [1, 2, 3])
+                digest = result["sha256"]
+                blob = Path(tmp) / "cold" / digest[:2] / (digest[2:] + ".z")
+                self.assertTrue(store.delete("temporary"))
+                self.assertTrue(blob.exists())
+                with self.assertRaises(KeyError):
+                    store.get("temporary")
 
     def test_oversized_cache_entry_is_not_retained(self):
         cache = BoundedCache(max_bytes=4)
@@ -147,15 +141,14 @@ class TestResourceGovernor(unittest.TestCase):
 
     def test_ava_bridge_persists_memory_through_braid_store(self):
         with tempfile.TemporaryDirectory() as tmp:
-            bridge = AVAResourceBridge(
+            with AVAResourceBridge(
                 workload_budget_bytes=1024, host_reserve_bytes=128,
                 cache_budget_bytes=256, state_root=Path(tmp),
                 hot_state_budget_bytes=64, warm_state_budget_bytes=1024,
-            )
-            self.addCleanup(bridge.close)
-            bridge.put_memory("conversation:1", {"summary": "durable state"})
-            self.assertEqual(bridge.get_memory("conversation:1"), {"summary": "durable state"})
-            self.assertEqual(bridge.braid_status()["cold"]["logical_objects"], 1)
+            ) as bridge:
+                bridge.put_memory("conversation:1", {"summary": "durable state"})
+                self.assertEqual(bridge.get_memory("conversation:1"), {"summary": "durable state"})
+                self.assertEqual(bridge.braid_status()["cold"]["logical_objects"], 1)
 
     def test_critical_pressure_releases_only_ava_cache(self):
         bridge = AVAResourceBridge(
