@@ -277,3 +277,83 @@ Every room and every presentation statement must resolve to one of:
 - **Not implemented:** no executable capability.
 
 The user interface must never promote a design or simulated state into a live capability claim.
+
+
+## 11. Reconciliation of the 66-strand forms
+
+The source documents describe several related 66-count structures. They must remain distinct until a formal mapping is published:
+
+1. **BCT-66 cache/topology form:** 54 predictor strands (3 directions × 3 stride classes × 3 locality classes × 2 velocity classes), plus 9 anchor knots and 3 group anchors. This is the structure used by the current Braid Room.
+2. **T-66 / Flux Tube visual:** 6 carriers × 11 sub-strands, with a Prime Shift 11 pattern. It is a second 66-filament drawing in the BCT Everything document. The one-to-one mapping from these filaments to the 54+9+3 cache structure is not formally specified in this repository.
+3. **AVA Braided Mind:** 66 strands arranged as 22 triads. This is the AVA intelligence/organization description, not automatically the same as the BCT-66 cache topology.
+
+The count is shared; the decomposition and semantics are not assumed interchangeable. The Braid Room must label which representation it is showing. A future topology registry should define element identity, mapping, crossing semantics, and event linkage across these views.
+
+## 12. Trust-state model and memory-placement model are different axes
+
+The BCT Everything source describes **Gas / Liquid / Solid** as trust/structure states:
+- Gas: fast, fragmented, untrusted candidate data.
+- Liquid: structured state that circulates and is continuously re-verified, but is not final.
+- Solid: certified state admitted for other work to trust.
+
+It separately describes memory placement as **HOT / WARM / COLD / VAULT**:
+- HOT: live context in RAM.
+- WARM: active/recent working set; older documents allow RAM or fast SSD.
+- COLD: long-term history on SSD/durable storage.
+- VAULT: sealed anchor records that are never overwritten.
+
+The current BCT Computer memory specification narrows WARM to SSD verification-pocket staging and defines HOT as all-gates-verified active RAM. COLD is persistent long-term content-addressed memory. VAULT remains a separate proposed evidence-anchor tier, not a fourth working-memory cache and not implemented by the current MemoryBraid class. Gas/Liquid/Solid trust status must not be substituted for HOT/WARM/COLD storage location.
+
+## 13. BCT algebra, TES/ETH, and formal-proof status
+
+The source formalism is:
+
+**BCT = (B_n, ρ, S, T, E, C)**
+
+with an extended recovery relation **R**. Here B_n supplies Artin braid words and relations; ρ is the concrete operator action that must be tested for each declared family; S is typed computational state; T is governed trust transition; E is append-only evidence/provenance; C is the non-bypass constitutional constraints; R describes checkpoint selection, quarantine, reconstruction, re-verification, and recertification.
+
+A crossing family is a braid-group action only if its operators satisfy the Artin relations on the declared state space. The existing proof record must be presented accurately:
+- The ordinary permutation representation satisfies the braid relations but is not faithful for n ≥ 3.
+- The recorded XOR shear and add-mod shear candidates fail the adjacent braid relation in the supplied counterexamples; they are not general braid actions.
+- Formal Proof V3 was rejected by outside review on all five examined checkpoints.
+- The V5 bijectivity/group-action framing failed because idempotent evidence-set union is not injective.
+- V6 reframes the construction as a positive monoid action into endomorphisms, not a group action by automorphisms. The filed 5/5 fix checks and 500+ random-context results are locally reported and bounded (word-length cap 16); independent review is still required.
+
+**TES** (Topological Execution Signature) is a proposed canonical summary of authorized route/crossing classes. **ETH** (Exact Trace Hash) identifies the exact execution history. TES is not a digital signature and is not proof of correct execution unless bound to verified evidence. Simple fingerprints, permutation, exponent sum, or an incomplete invariant must not be presented as a complete braid-equivalence engine. The proposed next step is a proven word-equality procedure such as Garside normal forms, followed by held-out adversarial comparisons against canonical DAG hashes and event traces. TES and ETH are not implemented in the current BCT Computer increment.
+
+The BCT research decision rule remains: compare against a conventional event-sourced state machine and graph/DAG design. If BCT does not improve or formally clarify assurance under fair controlled comparison, keep braid as a visualization/governance language rather than claiming a new computational model.
+
+## 14. Clip Brick admission and OASIS integration
+
+OASIS is AVA's operating hub. Applications and capabilities are Clip Bricks. IronLink 3 is the governed link/control plane; Watchdog/Phoenix Patrol is the monitoring and recovery layer; SB688 and its family provide the integrity boundary.
+
+A Clip Brick must be admitted by a versioned contract, not merely installed. Contract fields include:
+- brick identity, version, publisher and artifact digest;
+- declared capabilities and typed inputs/outputs;
+- permissions, dependencies, secrets, network and data requirements;
+- CPU/RAM/storage/network/latency/resource limits;
+- failure modes and recovery behavior;
+- supply-chain metadata/SBOM and signing identity;
+- certification scope, expiry and revocation.
+
+Target handshake: discover → authenticate publisher/artifact → verify manifest/schema → resolve compatibility → evaluate permissions → sandbox/stage → run conformance tests → create rollback checkpoint → issue scoped lease → activate → observe → certify or quarantine. A failed step blocks protected activation. This is a design requirement; the current BCT Computer UI does not yet implement a Clip Brick registry, sandbox, lease manager, or admission handshake.
+
+## 15. Historical bounded results and their limits
+
+The BCT Everything document records a local BCT-66 cache benchmark (19 October 2026): 256 objects, 3,000 operations, seed 688, and fault rate 0.002. It reports ARC66 99.8% fast-path behavior on sequential and thrash workloads and detection of all injected faults in the reported small samples; it also reports poor locality/random performance at smaller hot budgets and synthetic latency units. This is a historical local report, not an independent reproduction, and the current BCT Computer repository has not yet reproduced that benchmark. Do not display these figures as live Control Room telemetry or Navy proof.
+
+The same document records Field Engine V5 at 10/10 local unit tests and earlier V4 campaign figures as claimant-reported. The 6,042-case/rollback claims were not independently reproduced in the fact-check record; only a smaller subset was re-run at that time. Field Engine evidence is a separate application track and does not prove BCT's algebra, Linux hardening, or BCT Computer runtime.
+
+## 16. Shared application memory and external witness boundary
+
+The BCT Everything document describes a hybrid app-memory design: application-side identity/authority gating, a shared memory chain persisted in Supabase/Postgres, and local app verification. It also states that the shared payloads were not encrypted before leaving the app and that a service-role/database-access compromise could read or bypass app-side gating. It records that the local witness fix was workspace-tested but not yet live-proven at that document's date, and that the owner-password cross-app write-and-recall proof remained outstanding.
+
+Therefore:
+- shared app memory in Supabase is a separate integration from BCT Computer's local COLD store;
+- no Supabase payload confidentiality is assumed without an actual encryption design and key management;
+- browser code must never receive the service-role key;
+- an app-side gate does not prevent direct privileged database writes;
+- external anchoring and independent verification remain open until deployed and tested;
+- do not describe the cloud memory chain as local-only or the local hash chain as an independent witness.
+
+The current BCT Computer repository does not yet implement a Supabase memory adapter or independent cloud witness.
