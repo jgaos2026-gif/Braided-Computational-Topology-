@@ -8,6 +8,7 @@ import argparse, hashlib, json, os, urllib.error, urllib.request
 from urllib.parse import urlparse
 from datetime import datetime, timezone
 from pathlib import Path
+from .core import HashChainLedger
 
 SOURCES=("ava-merged","talent-agent-plus","jays-graphic-arts")
 GENESIS="GENESIS"
@@ -103,12 +104,21 @@ class SupabaseAVAMemory:
         if not isinstance(rows,list): raise SupabaseMemoryError("memory cursor RPC returned a non-list")
         return rows
     def _write_witness(self,path:Path,seq:int,head:str,remote:dict)->None:
-        payload={"schema":"bct.ava.witness.v1","seq":seq,"head":head,
-                 "remote_entries":int(remote.get("entries",0)),"remote_head":remote.get("head",GENESIS)}
-        path.parent.mkdir(parents=True,exist_ok=True); temp=path.with_name(path.name+".tmp")
-        with temp.open("w",encoding="utf-8") as stream:
-            stream.write(json.dumps(payload,sort_keys=True)); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temp,path)
+        HashChainLedger(path).append("AVA_REMOTE_HEAD",{
+            "seq":seq,"head":head,"remote_entries":int(remote.get("entries",0)),
+            "remote_head":remote.get("head",GENESIS)})
+
+    def _read_witness(self,path:Path)->tuple[int,str,bool]:
+        ledger=HashChainLedger(path)
+        records=ledger.read_records(1)
+        if not records: return 0,GENESIS,True
+        latest=records[-1]
+        if latest.get("event")!="AVA_REMOTE_HEAD" or not isinstance(latest.get("details"),dict):
+            raise MemoryChainDivergence("local witness ledger has an unexpected event")
+        details=latest["details"]
+        try: return int(details["seq"]),str(details["head"]),False
+        except (KeyError,TypeError,ValueError) as exc:
+            raise MemoryChainDivergence("local witness record is malformed") from exc
 
     def append_and_admit(self,entry:dict,pipeline,source:str="ava-merged")->dict:
         remote=self.verify_remote_chain()
@@ -123,13 +133,8 @@ class SupabaseAVAMemory:
                 "local_admission":local,"hot_admitted":local.get("admitted") is True}
 
     def sync_verified_page(self,witness_path:Path,limit:int=100,pipeline=None)->dict:
-        path=Path(witness_path); first_sync=not path.exists()
-        if not first_sync:
-            try: witness=json.loads(path.read_text(encoding="utf-8"))
-            except Exception as exc: raise MemoryChainDivergence("local witness file is unreadable") from exc
-            if witness.get("schema")!="bct.ava.witness.v1": raise MemoryChainDivergence("unknown local witness schema")
-            seq,head=int(witness["seq"]),str(witness["head"])
-        else: seq,head=0,GENESIS
+        path=Path(witness_path)
+        seq,head,first_sync=self._read_witness(path)
         remote=self.verify_remote_chain(); rows=self.recall_page(seq,limit)
         checked=verify_page(rows,previous_seq=seq,previous_hash=head)
         remote_count=int(remote.get("entries",0)); remote_head=remote.get("head",GENESIS)
@@ -161,7 +166,7 @@ def main():
     sub=parser.add_subparsers(dest="action",required=True)
     sub.add_parser("verify",help="verify the complete remote AVA memory chain")
     sync=sub.add_parser("sync",help="verify one remote page and stage it through local memory gates")
-    sync.add_argument("--witness",type=Path,default=Path(os.environ.get("BCT_AVA_WITNESS",Path.home()/".local"/"share"/"JGA"/"BCTComputer"/"state"/"ava-memory-witness.json")))
+    sync.add_argument("--witness",type=Path,default=Path(os.environ.get("BCT_AVA_WITNESS",Path.home()/".local"/"share"/"JGA"/"BCTComputer"/"state"/"ava-memory-witness.jsonl")))
     sync.add_argument("--memory-root",type=Path,default=Path(os.environ.get("BCT_MEMORY_ROOT",Path.home()/".local"/"share"/"JGA"/"AVA"/"memory-braid")))
     sync.add_argument("--limit",type=int,default=100)
     args=parser.parse_args()
