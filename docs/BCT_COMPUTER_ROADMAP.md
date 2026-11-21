@@ -55,8 +55,8 @@ Tier movement is transactional: identify object and dependencies, verify source,
 | Release | Scope | Required exit evidence |
 |---|---|---|
 | V0.2 | Filesystem boundaries, ledger coordination/checkpoints, baseline versioning, transactional snapshots/restores | Adversarial unit tests plus Windows reparse-point, locking, and fault-injection tests |
-| V0.3 | Observe-only Resource Governor, then recommendation mode | Telemetry correctness, bounded overhead, no observer side effects |
-| V0.4 | Transactional HOT/WARM/COLD scheduler | Interrupted-transfer recovery, dependency correctness, hash parity, storage accounting |
+| V0.3 | Cross-platform observe/recommend Resource Governor, AVA workload admission, bounded AVA cache, explicit BraidStore HOT/WARM/COLD API | Windows/Linux CI, telemetry correctness, concurrent admission tests, cache bounds, cold corruption detection, bounded observer overhead, no unrelated-process side effects |
+| V0.4 | Dependency-aware transactional HOT/WARM/COLD scheduler and enforced child-workload limits (Windows Job Objects / Linux cgroups v2) | Interrupted-transfer recovery, dependency correctness, hash parity, storage accounting, process-limit enforcement and safe fallback tests |
 | V0.5 | Sectional containment/recovery and independent witness | Fault injection, quorum failure cases, approval and rollback tests |
 | V0.6 | Functional Control, Proof, and Braid Rooms | Authenticated IPC, permission checks, audit trail, stale-data handling, emergency stop |
 | V1.0 | Signed installer/updates and deployment hardening | Signature verification, rollback, Defender coexistence, independent security review |
