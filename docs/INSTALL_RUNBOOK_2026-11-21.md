@@ -4,57 +4,32 @@ This installs the current user-mode prototype on Windows 10/11 or Linux. It does
 
 ## Windows 10/11
 
-Open Windows PowerShell (the built-in one) and install Git, PowerShell 7, and Python if they are not already present:
+This path assumes Git, Python 3.14, VS Code, and Supabase have already been installed and checked. Do not reinstall them just to install BCT.
+
+If the BCT repository is not already on the computer:
 
 ```powershell
-winget install --id Git.Git --exact --source winget --accept-package-agreements --accept-source-agreements
-winget install --id Microsoft.PowerShell --exact --source winget --accept-package-agreements --accept-source-agreements
-winget install --id Python.Python.3.14 --exact --source winget --accept-package-agreements --accept-source-agreements
-```
-
-Close that terminal. Open **PowerShell 7** (Start menu: PowerShell 7), then clone the repositories:
-
-```powershell
-New-Item -ItemType Directory -Force "$HOME\JGA" | Out-Null
-Set-Location "$HOME\JGA"
-git clone https://github.com/jgaos2026-gif/oasis.git
+New-Item -ItemType Directory -Force "$HOME\\JGA" | Out-Null
+Set-Location "$HOME\\JGA"
 git clone https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git BCT
 ```
 
-Install the developer tools and project-scoped Supabase CLI:
+Open PowerShell in the existing BCT repository folder, then update the main branch and run the guarded installer:
 
 ```powershell
-Set-Location "$HOME\JGA\oasis"
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\Install-JGADevStack.ps1
+git switch main
+git status --short
+git pull --ff-only
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\\windows\\Install-BCTComputer.ps1
 ```
 
-This installs/checks PowerShell 7, VS Code, Git, Python, Node.js LTS, VS Code extensions, and a project-scoped Supabase CLI. It does not start Docker or link a hosted Supabase project.
+The installer checks the repository origin, branch, clean working tree, Python version, and complete unit-test suite before staging the runtime. It creates a user-level virtual environment under `%LOCALAPPDATA%\\JGA\\BCTComputer`, copies both the Python package and the dashboard files, and creates a desktop shortcut named **BCT Three-Room Console**. It does not require administrator rights or change Defender, install a driver, or register a Windows service.
 
-Install the AVA / BCT Resource Governor. This creates a user-level virtual environment, runs the full test suite, and stages the launcher without administrator rights:
+Double-click **BCT Three-Room Console**. It starts the local server on `127.0.0.1:8765` and opens the browser. Keep the server window open while using the dashboard. If port 8765 is already occupied, stop the other local process or use a different port after updating the launcher.
 
-```powershell
-Set-Location "$HOME\JGA\BCT"
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-AVA-ResourceGovernor.ps1
-```
+The three panels are a read-only live-refresh dashboard. Control shows host observations, Proof shows local ledger verification and recorded events, and Braid shows actual local tier-directory counts. The BCT-66 drawing is static, and the dashboard is not yet connected to AVA's live HOT dictionary or strand-level event flow. The Offline Trio, full Phoenix recovery, privileged controls, and Navy Linux hardening workflow are not installed capabilities.
 
-Run a sample, recommendations, and a short Watchdog session:
-
-```powershell
-$BCT = Join-Path $env:LOCALAPPDATA 'JGA\BCTComputer\Governor\bct-governor.cmd'
-& $BCT governor sample
-& $BCT governor recommend
-& $BCT governor profile
-& $BCT watchdog --interval 5 --scans 12
-```
-
-Install the OASIS user-level foundation separately:
-
-```powershell
-Set-Location "$HOME\JGA\oasis"
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-User.ps1
-```
-
-The BCT governor and OASIS installer are separate components. The Python AVA bridge is not yet wired into the OASIS runtime end-to-end. Do not describe the two as one integrated live runtime until that adapter, IPC, and end-to-end tests are complete.
+Do not run the OASIS installer as part of this BCT installation. The AVA bridge and the OASIS runtime are not yet integrated end-to-end; that requires a separate verified integration and must not be presented as complete.
 
 ## Linux
 
