@@ -79,7 +79,8 @@ class Ledger:
         if not isinstance(kind, str) or not kind or not isinstance(data, dict):
             raise SilenceMeshError("ledger kind and data must be non-empty string and dict")
         with self._lock:
-            body = {"i": len(self.entries), "kind": kind, "data": data, "prev": self.head()}
+            safe_data = json.loads(_canonical(data).decode("utf-8"))
+            body = {"i": len(self.entries), "kind": kind, "data": safe_data, "prev": self.head()}
             row = {**body, "hash": self._hash(body)}
             if self.path is not None:
                 line = _canonical(row) + b"\n"
@@ -162,7 +163,7 @@ class Membrane:
             try:
                 if not _finite(current):
                     return self._reject("clock")
-                if not isinstance(env, dict) or not self.REQUIRED.issubset(env):
+                if not isinstance(env, dict) or set(env) != self.REQUIRED:
                     return self._reject("schema")
                 if env["src"] != self.src or env["dst"] != self.dst:
                     return self._reject("route")
@@ -192,7 +193,8 @@ class Membrane:
                 if len(self._seen) >= self._cap:
                     return self._reject("replay_cache_full")
                 self._seen[nonce] = float(env["ts"])
-                return env["payload"]
+                # Detach accepted content from caller-owned mutable objects.
+                return json.loads(_canonical(env["payload"]).decode("utf-8"))
             except (KeyError, TypeError, ValueError, OverflowError):
                 return self._reject("malformed")
 
@@ -330,6 +332,8 @@ class SilenceMesh:
 
     def send(self, src: str, dst: str, payload: dict, now: float | None = None) -> None:
         with self._lock:
+            if not self.ledger.verify():
+                return
             membrane = self.membranes.get((src, dst))
             if membrane is None or not (self._live(src) and self._live(dst)):
                 self.ledger.append("DROP", {"edge": [src, dst], "reason": "no_edge_or_isolated"})
@@ -395,6 +399,9 @@ class SilenceMesh:
             raise SilenceMeshError("now must be finite")
         moved = 0.0
         with self._lock:
+            if not self.ledger.verify():
+                return 0.0
+            transfers = 0
             for a in sorted(self.nodes):
                 for b in sorted(self.adj[a]):
                     if a >= b or not (self._live(a) and self._live(b)):
@@ -406,6 +413,9 @@ class SilenceMesh:
                                  high.level, low.room())
                     if self._transfer(high, low, amount, current):
                         moved += amount
+                        transfers += 1
+            if moved > 0:
+                self.ledger.append("FLOW_STEP", {"transfers": transfers, "volume": moved})
             return moved
 
     def settle(self, max_steps: int = 500, eps: float = 1e-6) -> int:
@@ -420,6 +430,8 @@ class SilenceMesh:
 
     def isolate(self, node_id: str, reason: str = "manual") -> None:
         with self._lock:
+            if not self.ledger.verify():
+                raise RuntimeError("evidence chain invalid; isolation mutation blocked")
             if node_id not in self.nodes:
                 raise SilenceMeshError("unknown node")
             node = self.nodes[node_id]
@@ -451,6 +463,8 @@ class SilenceMesh:
 
     def rejoin(self, node_id: str) -> None:
         with self._lock:
+            if not self.ledger.verify():
+                raise RuntimeError("evidence chain invalid; rejoin mutation blocked")
             if node_id not in self.nodes:
                 raise SilenceMeshError("unknown node")
             node = self.nodes[node_id]
