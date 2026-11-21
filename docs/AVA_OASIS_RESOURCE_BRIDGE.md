@@ -57,7 +57,7 @@ Use the BraidStore API only for state AVA explicitly owns and can serialize:
 - `delete_memory(key)`: remove the logical key and HOT reference; COLD content is retained.
 - `braid_status()`: report tier occupancy.
 - `cache_put/cache_get`: use only for reconstructible transient data.
-- `pressure_response()`: return policy advice and release only the bridge's reconstructible transient cache under critical pressure.
+- `pressure_response()`: return policy advice and release the bridge's reconstructible transient cache plus BraidStore HOT cache under critical pressure; COLD state remains available for reload.
 
 Do not put secrets, cryptographic keys, classified information, or sole copies of mission/user data into this unencrypted prototype. Do not move original files into the braid as an automatic optimization. Enroll/copy only under explicit policy and preserve originals by default.
 
