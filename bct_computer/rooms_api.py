@@ -47,7 +47,7 @@ class BCTRoomsHandler(BaseHTTPRequestHandler):
         if origin not in allowed: self._json(403,{"error":"origin is not allowlisted"}); return
         self.send_response(204); self.send_header("Access-Control-Allow-Origin",origin)
         self.send_header("Access-Control-Allow-Methods","GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers","Authorization, Content-Type"); self.send_header("Vary","Origin"); self.end_headers()
+        self.send_header("Access-Control-Allow-Headers","Authorization, Content-Type"); self.send_header("Access-Control-Allow-Private-Network","true"); self.send_header("Vary","Origin"); self.end_headers()
     def do_GET(self):
         path=urlparse(self.path).path
         if path not in ("/api/health","/api/state","/api/events","/api/proof","/api/linux/inventory"): self._json(404,{"error":"not found"}); return
