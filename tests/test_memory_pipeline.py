@@ -43,7 +43,7 @@ class TestMemoryPipeline(unittest.TestCase):
             p=MemoryBraidPipeline(Path(d))
             archived=p.archive_verified(memory_id="candidate",payload={"x":1},provenance=prov())
             self.assertTrue(archived["archived"]); self.assertEqual(archived["state"],"COLD")
-            self.assertNotIn("candidate",p.hot)
+            self.assertNotIn("candidate",p.hot); self.assertEqual(p.status()["warm_pockets"],0)
             loaded=p.retrieve_cold_by_id("candidate",provenance=prov())
             self.assertTrue(loaded["admitted"]); self.assertIn("candidate",p.hot)
 
