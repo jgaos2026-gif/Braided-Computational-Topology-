@@ -142,9 +142,9 @@ class SupabaseAVAMemory:
                 provenance={"source_id":row["entry_id"],"source_type":"supabase-ava-memory",
                             "captured_at":datetime.now(timezone.utc).isoformat(),
                             "authority_id":"local-supabase-admission-client","policy_id":"bct-ava-memory-v1"}
-                admitted=pipeline.admit(memory_id=row["entry_id"],payload=row,provenance=provenance)
+                admitted=pipeline.archive_verified(memory_id=row["entry_id"],payload=row,provenance=provenance)
                 if not admitted.get("admitted"):
-                    return {"ok":False,"state":"LOCAL_ADMISSION_QUARANTINED","failed_gate":admitted.get("failed_gate"),
+                    return {"ok":False,"state":"LOCAL_ARCHIVE_QUARANTINED","failed_gate":admitted.get("failed_gate"),
                             "last_seq":current_seq,"head":current_head,"first_sync":first_sync}
                 current_seq=int(row["seq"]); current_head=row["entry_hash"]
                 self._write_witness(path,current_seq,current_head,remote)
@@ -152,7 +152,7 @@ class SupabaseAVAMemory:
             checked={"last_seq":current_seq,"head":current_head,"verified":len(rows)}
         else:
             self._write_witness(path,checked["last_seq"],checked["head"],remote)
-        return {"ok":True,"state":"PAGE_VERIFIED","verified":checked["verified"],"last_seq":checked["last_seq"],
+        return {"ok":True,"state":"PAGE_VERIFIED_COLD_ARCHIVED","verified":checked["verified"],"last_seq":checked["last_seq"],
                 "head":checked["head"],"has_more":len(rows)==max(1,min(int(limit),100)),"first_sync":first_sync}
 
 
