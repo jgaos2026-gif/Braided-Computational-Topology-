@@ -10,6 +10,8 @@ from pathlib import Path
 
 from .core import HashChainLedger, IntegrityStore
 from .governor import recommendations, resource_profile, sample_system
+from .ava_bridge import AVAResourceBridge
+from .watchdog import AVAWatchdog
 
 
 def _emit(obj):
@@ -79,6 +81,12 @@ def main():
     gov.add_argument("--samples", type=int, default=0, help="watch sample count; 0 means until Ctrl+C")
     gov.add_argument("--reserve-ratio", type=float, default=0.20)
     gov.add_argument("--output", type=Path, default=None, help="optional bounded JSONL telemetry log")
+
+    wd = sub.add_parser("watchdog", help="Run AVA Watchdog / Phoenix Patrol")
+    wd.add_argument("--state-root", type=Path, default=Path.home() / ".local" / "share" / "JGA" / "AVA" / "braid")
+    wd.add_argument("--interval", type=float, default=5.0)
+    wd.add_argument("--scans", type=int, default=0, help="0 runs until Ctrl+C")
+    wd.add_argument("--verify-every", type=int, default=12)
 
     a = p.parse_args()
     if a.cmd == "status":
