@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 import tempfile
 import threading
 import time
@@ -67,8 +68,13 @@ class BraidStore:
         if warm_max_bytes < 0 or not 0 <= compression_level <= 9:
             raise ValueError("invalid warm cache size or compression level")
         self.root = Path(root).expanduser().resolve()
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix" and (stat.S_IMODE(self.root.stat().st_mode) & 0o077):
+            raise PermissionError("BraidStore root must be private (mode 0700) on POSIX")
         self.cold_dir = self.root / "cold"
-        self.cold_dir.mkdir(parents=True, exist_ok=True)
+        self.cold_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix" and (stat.S_IMODE(self.cold_dir.stat().st_mode) & 0o077):
+            raise PermissionError("BraidStore cold directory must be private (mode 0700) on POSIX")
         self.db_path = self.root / "braid.sqlite3"
         self.warm_max_bytes = int(warm_max_bytes)
         self.compression_level = compression_level
@@ -81,6 +87,8 @@ class BraidStore:
         self.db.execute("CREATE TABLE IF NOT EXISTS objects (key TEXT PRIMARY KEY, digest TEXT NOT NULL, raw_size INTEGER NOT NULL, compressed_size INTEGER NOT NULL, updated_ns INTEGER NOT NULL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS warm_cache (digest TEXT PRIMARY KEY, payload BLOB NOT NULL, size_bytes INTEGER NOT NULL, touched_ns INTEGER NOT NULL)")
         self.db.commit()
+        if os.name == "posix":
+            os.chmod(self.db_path, 0o600)
 
     def close(self) -> None:
         with self._lock:
