@@ -14,7 +14,7 @@ Set-Location "$HOME\JGA"
 git clone https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git BCT
 ```
 
-Open PowerShell in the existing BCT repository folder, then update the main branch and run the guarded installer:
+Open PowerShell in the existing BCT repository folder, then check out the reviewed stabilization branch and run the guarded installer. This branch remains separate from main until its code and CI results are reviewed:
 
 ```powershell
 git switch main
