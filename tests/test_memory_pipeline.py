@@ -1,7 +1,7 @@
-import tempfile, unittest
+import os, tempfile, unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from bct_computer.memory_pipeline import MemoryBraidPipeline
+from bct_computer.memory_pipeline import AdmissionRejected, MemoryBraidPipeline
 
 def prov():
     return {"source_id":"source","source_type":"record","captured_at":datetime.now(timezone.utc).isoformat(),
@@ -37,6 +37,17 @@ class TestMemoryPipeline(unittest.TestCase):
                 p.admit(memory_id="second",payload={"x":2},provenance=prov())
             self.assertNotIn("second",p.hot)
             self.assertEqual(len(list(p.quarantine.glob("*.json"))),1)
+
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_symlinked_cold_object_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            archived=p.archive_verified(memory_id="candidate",payload={"x":1},provenance=prov())
+            cold=Path(archived["cold_path"]); outside=Path(d)/"outside.json"
+            outside.write_text(cold.read_text())
+            cold.unlink(); cold.symlink_to(outside)
+            with self.assertRaises(AdmissionRejected):
+                p.retrieve_cold("candidate",archived["sha256"],provenance=prov())
 
     def test_archive_stays_cold_until_ava_selects_it(self):
         with tempfile.TemporaryDirectory() as d:
