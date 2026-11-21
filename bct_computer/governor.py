@@ -210,7 +210,7 @@ class BoundedCache:
             if size_bytes > self.max_bytes:
                 if old:
                     self.bytes -= old[1]
-                return [key] if old else []
+                return [key]
             if old:
                 self.bytes -= old[1]
             evicted: list[str] = []
