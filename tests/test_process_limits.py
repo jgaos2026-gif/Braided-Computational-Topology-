@@ -1,5 +1,6 @@
 import os
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,6 +71,21 @@ class TestWindowsJobObject(unittest.TestCase):
         self.assertFalse(job.closed)
         job.close()
         self.assertTrue(job.closed)
+
+    def test_launches_child_suspended_then_inside_job(self):
+        job = WindowsJobObject(512 * 1024 * 1024)
+        try:
+            child = job.launch(
+                [sys.executable, "-c", "print('contained')"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            stdout, stderr = child.communicate(timeout=15)
+            self.assertEqual(child.returncode, 0, stderr)
+            self.assertIn("contained", stdout)
+        finally:
+            job.close()
 
 
 if __name__ == "__main__":
