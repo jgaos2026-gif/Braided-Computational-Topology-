@@ -60,7 +60,7 @@ def evaluate_policy(inventory,policy):
     checks=[]
     for n in sorted(set(policy.get("required_packages",[]))): checks.append({"control":"required_package:"+n,"passed":n in installed})
     for n in sorted(set(policy.get("required_services",[]))): checks.append({"control":"required_service_enabled:"+n,"passed":services.get(n) is True})
-    for n in sorted(set(policy.get("prohibited_enabled_services",[]))): checks.append({"control":"prohibited_service_disabled:"+n,"passed":services.get(n) is False})
+    for n in sorted(set(policy.get("prohibited_enabled_services",[]))): checks.append({"control":"prohibited_service_disabled:"+n,"passed":services.get(n,False) is False})
     allowed={int(p) for p in policy.get("allowed_listening_ports",[])}
     if "allowed_listening_ports" in policy:
         for s in inventory.get("listening_sockets",[]):
