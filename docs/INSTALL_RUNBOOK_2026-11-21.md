@@ -9,8 +9,8 @@ This path assumes Git, Python 3.14, VS Code, and Supabase have already been inst
 If the BCT repository is not already on the computer:
 
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\\JGA" | Out-Null
-Set-Location "$HOME\\JGA"
+New-Item -ItemType Directory -Force "$HOME\JGA" | Out-Null
+Set-Location "$HOME\JGA"
 git clone https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git BCT
 ```
 
@@ -20,10 +20,10 @@ Open PowerShell in the existing BCT repository folder, then update the main bran
 git switch main
 git status --short
 git pull --ff-only
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\\windows\\Install-BCTComputer.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-BCTComputer.ps1
 ```
 
-The installer checks the repository origin, branch, clean working tree, Python version, and complete unit-test suite before staging the runtime. It creates a user-level virtual environment under `%LOCALAPPDATA%\\JGA\\BCTComputer`, copies both the Python package and the dashboard files, and creates a desktop shortcut named **BCT Three-Room Console**. It does not require administrator rights or change Defender, install a driver, or register a Windows service.
+The installer checks the repository origin, branch, clean working tree, Python version, and complete unit-test suite before staging the runtime. It creates a user-level virtual environment under `%LOCALAPPDATA%\JGA\BCTComputer`, copies both the Python package and the dashboard files, and creates a desktop shortcut named **BCT Three-Room Console**. It does not require administrator rights or change Defender, install a driver, or register a Windows service.
 
 Double-click **BCT Three-Room Console**. It starts the local server on `127.0.0.1:8765` and opens the browser. Keep the server window open while using the dashboard. If port 8765 is already occupied, stop the other local process or use a different port after updating the launcher.
 
