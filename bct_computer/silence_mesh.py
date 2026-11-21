@@ -401,6 +401,10 @@ class SilenceMesh:
         with self._lock:
             if not self.ledger.verify():
                 return 0.0
+            # Expire quarantine timers even when the affected edge currently
+            # carries no load; recovery must not depend on traffic.
+            for edge in list(self._quar):
+                self._quarantined(edge, current)
             transfers = 0
             for a in sorted(self.nodes):
                 for b in sorted(self.adj[a]):
