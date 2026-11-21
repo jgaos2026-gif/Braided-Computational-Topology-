@@ -17,9 +17,10 @@ git clone https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git B
 Open PowerShell in the existing BCT repository folder, then check out the reviewed stabilization branch and run the guarded installer. This branch remains separate from main until its code and CI results are reviewed:
 
 ```powershell
-git switch main
+git fetch origin bct-install-stabilization-20261121
+git switch bct-install-stabilization-20261121
 git status --short
-git pull --ff-only
+git pull --ff-only origin bct-install-stabilization-20261121
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-BCTComputer.ps1
 ```
 
