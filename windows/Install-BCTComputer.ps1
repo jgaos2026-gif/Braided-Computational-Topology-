@@ -9,16 +9,34 @@ if ([version]$v -lt [version]'3.10') { throw "Python 3.10+ required; found $v" }
 $repo=Split-Path -Parent $PSScriptRoot
 $remote=& git -C $repo remote get-url origin; if ($LASTEXITCODE -ne 0 -or $remote -notmatch 'github\.com[:/]jgaos2026-gif/Braided-Computational-Topology-?\.git$') { throw "Unexpected repository origin: $remote" }
 $branch=& git -C $repo branch --show-current; if ($branch -ne 'main') { throw "Expected main, found $branch" }
+$dirty=& git -C $repo status --porcelain; if ($LASTEXITCODE -ne 0) { throw 'Could not inspect working-tree status.' }; if ($dirty) { throw 'Working tree has local changes. Commit or safely stash them before installing.' }
 & git -C $repo fetch origin main; if ($LASTEXITCODE -ne 0) { throw 'GitHub connection/fetch failed.' }
 if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse origin/main)) { throw 'Checkout differs from origin/main. Review changes and fast-forward before installing.' }
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 $venv=Join-Path $InstallRoot '.venv'; if (-not (Test-Path $venv)) { & py -3 -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' } }
 $python=Join-Path $venv 'Scripts\python.exe'; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
 if (-not $SkipTests) { Push-Location $repo; try { & $python -m unittest discover -s tests -v; if ($LASTEXITCODE -ne 0) { throw 'Tests failed; launch setup stopped.' } } finally { Pop-Location } }
-[Environment]::SetEnvironmentVariable('BCT_STATE',(Join-Path $InstallRoot 'state'),'User'); [Environment]::SetEnvironmentVariable('BCT_ROOT',$InstallRoot,'User')
+[Environment]::SetEnvironmentVariable('BCT_STATE',(Join-Path $InstallRoot 'state'),'User'); [Environment]::SetEnvironmentVariable('BCT_ROOT',$InstallRoot,'User'); [Environment]::SetEnvironmentVariable('BCT_MEMORY_ROOT',(Join-Path $InstallRoot 'memory-braid'),'User')
+$roomsLauncher=Join-Path $InstallRoot 'Start-BCTRooms.ps1'
+$roomsLauncherText=@'
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $MyInvocation.MyCommand.Path
+$env:BCT_STATE=Join-Path $root 'state'
+$env:BCT_MEMORY_ROOT=Join-Path $root 'memory-braid'
+$python=Join-Path $root '.venv\\Scripts\\python.exe'
+if (-not (Test-Path $python)) { throw 'BCT Python environment is missing. Rerun Install-BCTComputer.ps1.' }
+$server=Start-Process -FilePath $python -ArgumentList @('-m','bct_computer.rooms_server','--host','127.0.0.1','--port','8765') -WorkingDirectory $root -PassThru
+Start-Sleep -Seconds 2
+if ($server.HasExited) { throw 'BCT room server exited during startup. Check port 8765 and the Python runtime.' }
+Start-Process 'http://127.0.0.1:8765'
+'@
+Set-Content -LiteralPath $roomsLauncher -Value $roomsLauncherText -Encoding UTF8
 $desktop=[Environment]::GetFolderPath('Desktop'); $shell=New-Object -ComObject WScript.Shell
-$rooms=@(@{Name='BCT Control Room';Command='status'},@{Name='BCT Proof Room';Command='proof'},@{Name='BCT Braid Room';Command='braid'})
-foreach ($room in $rooms) { $s=$shell.CreateShortcut((Join-Path $desktop ($room.Name+'.lnk'))); $s.TargetPath=$python; $s.Arguments='-m bct_computer.cli '+$room.Command; $s.WorkingDirectory=$InstallRoot; $s.Description='BCT Computer '+$room.Name; $s.Save() }
+$shortcut=$shell.CreateShortcut((Join-Path $desktop 'BCT Three-Room Console.lnk'))
+$shortcut.TargetPath=(Get-Command powershell.exe).Source
+$shortcut.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$roomsLauncher+'"'
+$shortcut.WorkingDirectory=$InstallRoot; $shortcut.Description='Launch the local BCT Control, Proof, and Braid rooms'; $shortcut.Save()
 & code $repo
 Write-Host "BCT Computer reference runtime staged at $InstallRoot" -ForegroundColor Green
-Write-Warning 'Room launchers are command-line proof-of-concept views, not finished interactive dashboards. No privileged service, kernel driver, Defender change, or system-wide protection is installed.'
+Write-Host 'Desktop shortcut created: BCT Three-Room Console'
+Write-Warning 'The dashboard is read-only. Its BCT-66 drawing is static; live strand-level flow and AVA HOT-memory connection are not implemented. No privileged service, kernel driver, Defender change, or system-wide protection is installed.'
