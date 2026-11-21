@@ -80,6 +80,15 @@ class TestResourceGovernor(unittest.TestCase):
             self.assertEqual(status["cold"]["logical_objects"], 1)
             self.assertTrue(store.verify()["valid"])
 
+    def test_braid_store_oversized_update_does_not_return_stale_hot_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BraidStore(Path(tmp), hot_max_bytes=20, warm_max_bytes=0)
+            self.addCleanup(store.close)
+            store.put("k", {"v": 1})
+            large = {"v": "x" * 100}
+            store.put("k", large)
+            self.assertEqual(store.get("k"), large)
+
     def test_braid_store_warm_corruption_falls_back_to_verified_cold(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024)
