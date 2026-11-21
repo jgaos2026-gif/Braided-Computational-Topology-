@@ -26,17 +26,22 @@ def build_state(state_root:Path=DEFAULT_STATE,memory_root:Path=DEFAULT_MEMORY)->
     pipeline=MemoryBraidPipeline(memory_root)
     events=[]
     for event_path,source in ((state_root/"evidence.jsonl","integrity"),
-                              (memory_root/"gate-evidence.jsonl","memory-gates"),
-                              (state_root/"watchdog-events.jsonl","watchdog")):
-        if event_path.is_file():
-            try:
-                for line in event_path.read_text(encoding="utf-8").splitlines()[-100:]:
-                    try:
-                        item=json.loads(line); item.setdefault("source",source); events.append(item)
-                    except json.JSONDecodeError:
-                        events.append({"source":source,"health":"MALFORMED_EVENT_LINE"})
-            except OSError:
-                events.append({"source":source,"health":"EVENT_LOG_UNAVAILABLE"})
+                              (memory_root/"gate-evidence.jsonl","memory-gates")):
+        try:
+            for item in HashChainLedger(event_path).read_records(100):
+                item.setdefault("source",source); events.append(item)
+        except Exception as exc:
+            events.append({"source":source,"health":"LEDGER_READ_FAILED","error":type(exc).__name__})
+    event_path=state_root/"watchdog-events.jsonl"
+    if event_path.is_file():
+        try:
+            for line in event_path.read_text(encoding="utf-8").splitlines()[-100:]:
+                try:
+                    item=json.loads(line); item.setdefault("source","watchdog"); events.append(item)
+                except json.JSONDecodeError:
+                    events.append({"source":"watchdog","health":"MALFORMED_EVENT_LINE"})
+        except OSError:
+            events.append({"source":"watchdog","health":"EVENT_LOG_UNAVAILABLE"})
     events.sort(key=lambda item:str(item.get("timestamp_utc",item.get("timestamp_ns",""))))
     return {"schema":"bct.rooms.state.v1","platform":platform.platform(),"python":sys.version.split()[0],
             "host":sample_system(),"proof":proof,"memory":{**pipeline.status(),"hot_items":None,"hot_status":"NOT_CONNECTED_TO_LIVE_AVA_PROCESS"},"memory_proof":pipeline.ledger.verify(),
