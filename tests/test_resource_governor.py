@@ -1,9 +1,13 @@
 import unittest
+import hashlib
+import tempfile
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 from unittest.mock import patch
 
 from bct_computer.ava_bridge import AVAResourceBridge
+from bct_computer.tier_store import BraidStore, TierIntegrityError
 from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, sample_system
 
 
@@ -63,6 +67,54 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertEqual(cache.get("b"), "B")
         self.assertLessEqual(cache.bytes, 10)
         self.assertLessEqual(len(cache._items), 2)
+
+    def test_braid_store_hot_warm_cold_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024)
+            self.addCleanup(store.close)
+            store.put("AVA.profile", {"name": "AVA", "version": 1})
+            self.assertEqual(store.get("AVA.profile"), {"name": "AVA", "version": 1})
+            status = store.status()
+            self.assertEqual(status["hot"]["items"], 1)
+            self.assertEqual(status["warm"]["items"], 1)
+            self.assertEqual(status["cold"]["logical_objects"], 1)
+            self.assertTrue(store.verify()["valid"])
+
+    def test_braid_store_warm_corruption_falls_back_to_verified_cold(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024)
+            store.put("k", {"safe": True})
+            store.hot.clear()
+            store.db.execute("UPDATE warm_cache SET payload=?", (b"corrupt",))
+            store.db.commit()
+            self.assertEqual(store.get("k"), {"safe": True})
+            self.assertTrue(store.verify()["valid"])
+            store.close()
+
+    def test_braid_store_cold_corruption_fails_verification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BraidStore(Path(tmp), hot_max_bytes=0 + 1, warm_max_bytes=0)
+            result = store.put("k", {"safe": True})
+            digest = result["sha256"]
+            store.close()
+            blob = Path(tmp) / "cold" / digest[:2] / (digest[2:] + ".z")
+            blob.write_bytes(b"tampered")
+            reopened = BraidStore(Path(tmp), warm_max_bytes=0)
+            self.addCleanup(reopened.close)
+            with self.assertRaises(TierIntegrityError):
+                reopened.verify()
+
+    def test_braid_store_delete_keeps_content_addressed_blob(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BraidStore(Path(tmp))
+            self.addCleanup(store.close)
+            result = store.put("temporary", [1, 2, 3])
+            digest = result["sha256"]
+            blob = Path(tmp) / "cold" / digest[:2] / (digest[2:] + ".z")
+            self.assertTrue(store.delete("temporary"))
+            self.assertTrue(blob.exists())
+            with self.assertRaises(KeyError):
+                store.get("temporary")
 
     def test_oversized_cache_entry_is_not_retained(self):
         cache = BoundedCache(max_bytes=4)
