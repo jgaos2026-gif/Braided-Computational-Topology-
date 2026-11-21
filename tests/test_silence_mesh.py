@@ -255,6 +255,27 @@ class SilenceMeshTests(unittest.TestCase):
         self.assertEqual(len(mesh.nodes["n0_1"].inbox), 200)
         self.assertTrue(mesh.ledger.verify())
 
+    def test_inbox_is_bounded_and_overflow_is_recorded(self):
+        mesh = SilenceMesh.grid(1, 2, max_inbox=2)
+        for i in range(3):
+            mesh.send("n0_0", "n0_1", {"i": i})
+        self.assertEqual(len(mesh.nodes["n0_1"].inbox), 2)
+        self.assertEqual(mesh.ledger.of_kind("DROP")[-1]["data"]["reason"], "inbox_full")
+        self.assertTrue(mesh.ledger.verify())
+
+    def test_oversized_payload_is_rejected(self):
+        mesh = SilenceMesh.grid(1, 2, max_payload_bytes=64)
+        mesh.send("n0_0", "n0_1", {"blob": "x" * 100})
+        self.assertEqual(mesh.nodes["n0_1"].inbox, [])
+        self.assertEqual(mesh.ledger.of_kind("DROP")[-1]["data"]["reason"], "payload_too_large")
+        self.assertTrue(mesh.ledger.verify())
+
+    def test_invalid_queue_and_payload_limits_rejected(self):
+        for kwargs in ({"max_inbox": 0}, {"max_inbox": True},
+                       {"max_payload_bytes": 0}, {"max_payload_bytes": False}):
+            with self.assertRaises(SilenceMeshError):
+                SilenceMesh(**kwargs)
+
 
 if __name__ == "__main__":
     unittest.main()
