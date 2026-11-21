@@ -5,9 +5,9 @@ This register distinguishes implemented behavior, architectural intent, and unpr
 | Claim | Current status | Evidence required before stronger claim |
 |---|---|---|
 | Runs on top of Windows | Product boundary/design | Supported Windows integration tests |
-| Lower memory pressure | Research target; no Resource Governor control validated | Repeated same-machine baseline comparison of RAM, commit, page faults, CPU, disk latency, and application responsiveness |
+| Lower memory pressure | AVA-side workload admission and bounded reconstructible caches are implemented in a prototype; host-level memory control is not implemented and reduction is unmeasured | Repeated same-machine baseline comparison of RAM, commit, page faults/swap, CPU, disk latency, task throughput, and application responsiveness |
 | Fewer freezes / improved responsiveness | Unproven target | Long-duration controlled workload trials with hangs, latency distributions, and failure counts |
-| HOT/WARM/COLD data placement | Policy description only; automatic scheduler not implemented | Transactional tier movement, dependency tests, interrupted-transfer recovery, and measured performance |
+| HOT/WARM/COLD data placement | Explicit BraidStore API now provides bounded HOT cache, bounded WARM SSD cache, and content-addressed COLD files for AVA-owned values; no transparent migration or dependency-aware scheduler | Transactional tier movement, dependency tests, interrupted-transfer recovery, adversarial storage tests, and measured performance |
 | Better data integrity | Limited reference prototype | Adversarial mutation, path traversal, symlink/reparse-point, concurrency, crash, and Windows integration tests |
 | Independently authenticated evidence | Not implemented; local hash chain only | Signed checkpoints, protected signing keys, external witness, freshness/rollback tests |
 | Transactional snapshots | Not implemented; current snapshot path is not fully transactional | Crash/fault injection proving incomplete generations are never accepted |
