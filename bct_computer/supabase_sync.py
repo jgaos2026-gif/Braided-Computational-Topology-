@@ -22,14 +22,14 @@ def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table
             rows.append({"record_hash":record["record_hash"],"previous_hash":record.get("previous_hash"),
                          "timestamp_utc":record.get("timestamp_utc"),"event":record.get("event"),
                          "details":record.get("details",{}),"record":record})
-    if not rows:return {"uploaded":0,"status":"NO_RECORDS"}
+    if not rows:return {"submitted":0,"status":"NO_RECORDS"}
     endpoint=base+"/rest/v1/"+urllib.parse.quote(table,safe="") + "?on_conflict=record_hash"
     request=urllib.request.Request(endpoint,data=json.dumps(rows).encode(),
         headers={"apikey":secret,"Authorization":"Bearer "+secret,"Content-Type":"application/json",
                  "Prefer":"resolution=ignore-duplicates,return=minimal"},method="POST")
     try:
         with urllib.request.urlopen(request,timeout=20) as response:
-            return {"uploaded":len(rows),"http_status":response.status,"status":"SYNC_REQUEST_ACCEPTED"}
+            return {"submitted":len(rows),"http_status":response.status,"status":"SYNC_REQUEST_ACCEPTED"}
     except urllib.error.HTTPError as exc:
         detail=exc.read(1024).decode("utf-8","replace")
         raise RuntimeError("Supabase rejected evidence sync: HTTP "+str(exc.code)+" "+detail) from exc
