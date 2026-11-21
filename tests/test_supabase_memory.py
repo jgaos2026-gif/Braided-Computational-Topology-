@@ -1,6 +1,7 @@
 import json, tempfile, unittest
 from pathlib import Path
 from bct_computer.memory_pipeline import MemoryBraidPipeline
+from bct_computer.core import HashChainLedger
 from bct_computer.supabase_memory import (SupabaseAVAMemory, SupabaseNotConfigured,
     MemoryChainDivergence, entry_id_for, entry_hash_for, verify_page, build_entry)
 
@@ -47,12 +48,21 @@ class TestSupabaseMemory(unittest.TestCase):
             self.assertTrue(result["ok"]); self.assertNotIn(row["entry_id"],pipeline.hot)
             self.assertEqual(pipeline.status()["cold_objects"],1)
             self.assertEqual(pipeline.ledger.verify()["records"],3)
+    def test_tampered_local_witness_ledger_fails_closed(self):
+        row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
+        client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
+        client.recall_page=lambda after_seq,limit:[row]
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"witness.jsonl"; client.sync_verified_page(path)
+            records=path.read_text().splitlines(); record=json.loads(records[0]); record["details"]["head"]="tampered"
+            path.write_text(json.dumps(record)+"\n")
+            with self.assertRaises(ValueError): client.sync_verified_page(path)
     def test_page_sync_requires_remote_chain_and_advances_witness(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
         client.recall_page=lambda after_seq,limit: [row] if after_seq==0 else []
         with tempfile.TemporaryDirectory() as d:
-            path=Path(d)/"witness.json"; result=client.sync_verified_page(path)
+            path=Path(d)/"witness.jsonl"; result=client.sync_verified_page(path)
             self.assertEqual(result["state"],"PAGE_VERIFIED"); self.assertFalse(result["has_more"]); self.assertTrue(result["first_sync"])
-            witness=json.loads(path.read_text()); self.assertEqual(witness["head"],row["entry_hash"])
+            witness=HashChainLedger(path).read_records(1)[-1]["details"]; self.assertEqual(witness["head"],row["entry_hash"])
 if __name__=="__main__":unittest.main()
