@@ -74,20 +74,23 @@ class MemoryBraid:
     def _certify(self,key,e):
         m=e.get("manifest"); sig=e.get("signature_hmac_sha256")
         if not isinstance(m,dict) or m.get("key")!=key: return False,"manifest identity invalid"
-        expected=hmac.new(self._key,_canonical(m),hashlib.sha256).hexdigest()
+        try: expected=hmac.new(self._key,_canonical(m),hashlib.sha256).hexdigest()
+        except (TypeError,ValueError): return False,"manifest is not canonical JSON"
         if not isinstance(sig,str) or not hmac.compare_digest(sig,expected): return False,"certification HMAC invalid"
         p=m.get("provenance")
         if not isinstance(p,dict) or not isinstance(p.get("source"),str) or not p["source"].strip(): return False,"source provenance missing"
         return True,"identity, provenance, and certification HMAC passed"
     def _verify(self,e,raw):
-        m=e.get("manifest",{})
+        m=e.get("manifest")
+        if not isinstance(m,dict): return False,"manifest schema invalid"
         if hashlib.sha256(raw).hexdigest()!=m.get("sha256"): return False,"staged digest mismatch"
         if len(raw)!=m.get("raw_bytes"): return False,"staged byte count mismatch"
         return True,"content digest and byte count passed"
     def _validate(self,key,e,raw):
         try: value=json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError,json.JSONDecodeError): return False,"candidate is not valid UTF-8 JSON",None
-        m=e.get("manifest",{})
+        m=e.get("manifest")
+        if not isinstance(m,dict): return False,"manifest schema invalid",None
         if m.get("schema_version")!="1" or m.get("key")!=key or not isinstance(m.get("provenance"),dict): return False,"schema, identity, or provenance invalid",None
         if len(raw)>self.max_object_bytes: return False,"object exceeds memory policy",None
         return True,"schema, identity, provenance, and size policy passed",value
@@ -96,8 +99,15 @@ class MemoryBraid:
             pid=pocket_id or self.stage(key)
             if len(pid)!=32 or any(c not in "0123456789abcdef" for c in pid): raise ValueError("invalid pocket ID")
             pocket=self.pockets/pid
-            try: e=json.loads((pocket/"manifest.json").read_text()); raw=(pocket/"candidate.json").read_bytes()
-            except (OSError,json.JSONDecodeError) as exc: raise MemoryBraidError("verification pocket unreadable") from exc
+            try:
+                e=json.loads((pocket/"manifest.json").read_text()); raw=(pocket/"candidate.json").read_bytes()
+            except (OSError,json.JSONDecodeError) as exc:
+                failure=[{"gate":"pocket-integrity","passed":False,"reason":"verification pocket unreadable: "+type(exc).__name__}]
+                self.ledger.append("NO_TRUST_QUARANTINE",{"key":key,"pocket_id":pid,"failed_gates":["pocket-integrity"]})
+                target=self.quarantine/(pid+".rejected")
+                if pocket.exists() and not target.exists(): shutil.copytree(pocket,target)
+                raise GateRejected("unreadable memory pocket rejected; no HOT admission",failure) from exc
+            if not isinstance(e,dict): e={}
             a,ar=self._certify(key,e); b,br=self._verify(e,raw); c,cr,value=self._validate(key,e,raw)
             results=[{"gate":"certify","passed":a,"reason":ar},{"gate":"verify","passed":b,"reason":br},{"gate":"validate","passed":c,"reason":cr}]
             for r in results: self.ledger.append("MEMORY_GATE_RESULT",{"key":key,"pocket_id":pid,**r})
