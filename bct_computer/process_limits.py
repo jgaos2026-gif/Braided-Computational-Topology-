@@ -397,7 +397,7 @@ def create_process_scope(
         return LinuxCgroupV2Scope(
             delegated_cgroup_root,
             name,
-            memory_high_bytes=memory_high_bytes if memory_high_bytes is not None else memory_max_bytes,
+            memory_high_bytes=memory_high_bytes if memory_high_bytes is not None else max(1, memory_max_bytes * 80 // 100),
             memory_max_bytes=memory_max_bytes,
             pids_max=pids_max,
             cpu_quota_us=cpu_quota_us,
