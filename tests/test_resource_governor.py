@@ -174,6 +174,14 @@ class TestResourceGovernor(unittest.TestCase):
                 self.assertEqual(bridge.get_memory("conversation:1"), {"summary": "durable state"})
                 self.assertEqual(bridge.braid_status()["cold"]["logical_objects"], 1)
 
+    def test_ava_bridge_selects_profile_from_host_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = {"memory": {"total_bytes": 8 * 1024 ** 3}}
+            with patch("bct_computer.ava_bridge.sample_system", return_value=sample):
+                with AVAResourceBridge.for_host(state_root=Path(tmp)) as bridge:
+                    self.assertEqual(bridge.profile["profile"], "balanced-8gb")
+                    self.assertEqual(bridge.gate.budget_bytes, 512 * 1024 ** 2)
+
     def test_critical_pressure_releases_only_ava_cache(self):
         bridge = AVAResourceBridge(
             workload_budget_bytes=1024, host_reserve_bytes=128,
