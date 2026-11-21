@@ -14,7 +14,7 @@ $dirty=& git -C $repo status --porcelain; if ($LASTEXITCODE -ne 0) { throw 'Coul
 if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse origin/main)) { throw 'Checkout differs from origin/main. Review changes and fast-forward before installing.' }
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 $venv=Join-Path $InstallRoot '.venv'; if (-not (Test-Path $venv)) { & py -3 -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' } }
-$python=Join-Path $venv 'Scripts\python.exe'; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
+$python=Join-Path $venv 'Scripts\python.exe'; & $python -m pip install --disable-pip-version-check -e $repo; if ($LASTEXITCODE -ne 0) { throw 'BCT package or required cryptographic dependency installation failed.' }; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
 $roomsSource=Join-Path $repo 'rooms'; if (-not (Test-Path (Join-Path $roomsSource 'index.html'))) { throw 'Three-room dashboard source is missing.' }; Copy-Item $roomsSource $InstallRoot -Recurse -Force
 if (-not $SkipTests) { Push-Location $repo; try { & $python -m unittest discover -s tests -v; if ($LASTEXITCODE -ne 0) { throw 'Tests failed; launch setup stopped.' } } finally { Pop-Location } }
 [Environment]::SetEnvironmentVariable('BCT_STATE',(Join-Path $InstallRoot 'state'),'User'); [Environment]::SetEnvironmentVariable('BCT_ROOT',$InstallRoot,'User'); [Environment]::SetEnvironmentVariable('BCT_MEMORY_ROOT',(Join-Path $InstallRoot 'memory-braid'),'User')
