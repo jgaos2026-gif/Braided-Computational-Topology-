@@ -96,6 +96,14 @@ class HashChainLedger:
             count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
             return {"valid": True, "records": count, "head": head}
 
+    def read_records(self, limit: int = 100) -> list[dict[str, Any]]:
+        if limit < 1: raise ValueError("limit must be positive")
+        with self._thread_lock, self._file_lock():
+            self._head()
+            if not self.path.exists(): return []
+            records = [json.loads(line) for line in self.path.open("r", encoding="utf-8") if line.strip()]
+            return records[-limit:]
+
 class IntegrityStore:
     """Explicitly enrolled directory monitor. Scans never alter source files."""
     def __init__(self, root: Path, state_dir: Path):
