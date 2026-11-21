@@ -195,6 +195,13 @@ class SilenceMeshTests(unittest.TestCase):
             with self.assertRaises(SilenceMeshError):
                 Ledger(path)
 
+    def test_runtime_node_corruption_blocks_flow(self):
+        mesh = SilenceMesh.grid(1, 2)
+        mesh.nodes["n0_0"].level = 50
+        mesh.nodes["n0_0"].capacity = float("nan")
+        self.assertEqual(mesh.flow_step(), 0.0)
+        self.assertFalse(mesh.assert_invariants())
+
     def test_invalid_configuration_rejected(self):
         for kwargs in ({"reject_threshold": 0}, {"quarantine_secs": float("nan")},
                        {"max_age": 0}, {"nonce_cache": 0}):
