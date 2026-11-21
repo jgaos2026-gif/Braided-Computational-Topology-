@@ -102,11 +102,15 @@ class SupabaseAVAMemory:
         result=self._request("ava_append_memory",params)
         if result!=entry["entry_hash"]: raise SupabaseMemoryError("database returned a different entry hash")
         return result
-    def recall_page(self,after_seq:int=0,limit:int=100)->list[dict]:
+    def recall_page(self,after_seq:int=0,limit:int=100)->dict:
         if after_seq<0: raise ValueError("after_seq cannot be negative")
-        rows=self._request("ava_recall_memory_after",{"p_after_seq":after_seq,"p_limit":max(1,min(int(limit),100))})
-        if not isinstance(rows,list): raise SupabaseMemoryError("memory cursor RPC returned a non-list")
-        return rows
+        result=self._request("ava_recall_memory_after",{"p_after_seq":after_seq,"p_limit":max(1,min(int(limit),100))})
+        if not isinstance(result,dict) or not isinstance(result.get("chain"),dict) or not isinstance(result.get("rows"),list):
+            raise SupabaseMemoryError("memory cursor RPC returned an invalid snapshot")
+        chain=result["chain"]
+        if chain.get("ok") is not True or chain.get("certified") is not False:
+            raise MemoryChainDivergence("database did not verify the memory chain")
+        return result
     def _write_witness(self,path:Path,seq:int,head:str,remote:dict)->None:
         HashChainLedger(path).append("AVA_REMOTE_HEAD",{
             "seq":seq,"head":head,"remote_entries":int(remote.get("entries",0)),
@@ -139,7 +143,7 @@ class SupabaseAVAMemory:
     def sync_verified_page(self,witness_path:Path,limit:int=100,pipeline=None)->dict:
         path=Path(witness_path)
         seq,head,first_sync=self._read_witness(path)
-        remote=self.verify_remote_chain(); rows=self.recall_page(seq,limit)
+        snapshot=self.recall_page(seq,limit); remote=snapshot["chain"]; rows=snapshot["rows"]
         checked=verify_page(rows,previous_seq=seq,previous_hash=head)
         remote_count=int(remote.get("entries",0)); remote_head=remote.get("head",GENESIS)
         if not rows and head!=remote_head: raise MemoryChainDivergence("remote chain head differs from local witness")
