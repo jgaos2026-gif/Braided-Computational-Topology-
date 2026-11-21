@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from bct_computer.ava_bridge import AVAResourceBridge
 from bct_computer.tier_store import BraidStore, TierIntegrityError
-from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, sample_system
+from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, resource_profile, sample_system
 
 
 class TestResourceGovernor(unittest.TestCase):
@@ -19,6 +19,18 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertEqual(sample["observer"]["mode"], "read-only")
         self.assertFalse(sample["observer"]["external_process_control"])
         self.assertIn("available_bytes", sample["memory"])
+
+    def test_eight_gb_profile_is_conservative_and_bounded(self):
+        profile = resource_profile({"memory": {"total_bytes": 8 * 1024 ** 3}})
+        self.assertEqual(profile["profile"], "balanced-8gb")
+        self.assertEqual(profile["workload_budget_bytes"], 512 * 1024 ** 2)
+        self.assertEqual(profile["host_reserve_bytes"], 2048 * 1024 ** 2)
+        self.assertEqual(profile["hot_state_budget_bytes"], 32 * 1024 ** 2)
+
+    def test_profile_fails_to_conservative_defaults_without_total_ram(self):
+        profile = resource_profile({"memory": {}})
+        self.assertEqual(profile["profile"], "unknown-conservative")
+        self.assertEqual(profile["workload_budget_bytes"], 128 * 1024 ** 2)
 
     def test_critical_memory_recommendation(self):
         sample = {"memory": {"available_ratio": 0.04, "committed_bytes": None, "commit_limit_bytes": None}}
