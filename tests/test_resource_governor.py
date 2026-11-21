@@ -182,22 +182,28 @@ class TestResourceGovernor(unittest.TestCase):
                     self.assertEqual(bridge.profile["profile"], "balanced-8gb")
                     self.assertEqual(bridge.gate.budget_bytes, 512 * 1024 ** 2)
 
-    def test_critical_pressure_releases_only_ava_cache(self):
-        bridge = AVAResourceBridge(
-            workload_budget_bytes=1024, host_reserve_bytes=128,
-            cache_budget_bytes=256,
-        )
-        bridge.cache_put("rebuildable-index", {"x": 1}, 32)
-        sample = {
-            "timestamp_utc": "2026-11-21T00:00:00Z",
-            "memory": {"available_bytes": 100, "available_ratio": 0.03,
-                       "committed_bytes": None, "commit_limit_bytes": None},
-        }
-        with patch("bct_computer.ava_bridge.sample_system", return_value=sample):
-            result = bridge.pressure_response()
-        self.assertTrue(result["cache_released"])
-        self.assertEqual(result["cache_evicted_keys"], ["rebuildable-index"])
-        self.assertEqual(bridge.cache.bytes, 0)
+    def test_critical_pressure_releases_only_ava_owned_caches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with AVAResourceBridge(
+                workload_budget_bytes=1024, host_reserve_bytes=128,
+                cache_budget_bytes=256, state_root=Path(tmp),
+            ) as bridge:
+                bridge.cache_put("rebuildable-index", {"x": 1}, 32)
+                bridge.put_memory("durable-context", {"summary": "keep this"})
+                sample = {
+                    "timestamp_utc": "2026-11-21T00:00:00Z",
+                    "memory": {"available_bytes": 100, "available_ratio": 0.03,
+                               "committed_bytes": None, "commit_limit_bytes": None},
+                }
+                with patch("bct_computer.ava_bridge.sample_system", return_value=sample):
+                    result = bridge.pressure_response()
+                self.assertTrue(result["cache_released"])
+                self.assertEqual(result["cache_evicted_keys"], ["rebuildable-index"])
+                self.assertEqual(bridge.cache.bytes, 0)
+                self.assertTrue(result["braid_hot_cache_released"])
+                self.assertEqual(result["braid_hot_evicted_keys"], ["durable-context"])
+                self.assertEqual(bridge.braid_status()["hot"]["items"], 0)
+                self.assertEqual(bridge.get_memory("durable-context"), {"summary": "keep this"})
 
 
 if __name__ == "__main__":
