@@ -12,7 +12,9 @@ def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table
     base=(url or os.environ.get("SUPABASE_URL","")).rstrip("/")
     secret=key or os.environ.get("SUPABASE_SERVICE_ROLE_KEY","")
     if not base or not secret: raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required")
-    if not base.startswith("https://"): raise ValueError("SUPABASE_URL must use HTTPS")
+    parsed=urllib.parse.urlparse(base)
+    if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".supabase.co") or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("SUPABASE_URL must be an HTTPS Supabase project URL")
     if not table.replace("_","").isalnum(): raise ValueError("invalid table name")
     rows=[]
     for line in Path(ledger_path).read_text(encoding="utf-8").splitlines():
@@ -31,8 +33,7 @@ def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table
         with urllib.request.urlopen(request,timeout=20) as response:
             return {"submitted":len(rows),"http_status":response.status,"status":"SYNC_REQUEST_ACCEPTED"}
     except urllib.error.HTTPError as exc:
-        detail=exc.read(1024).decode("utf-8","replace")
-        raise RuntimeError("Supabase rejected evidence sync: HTTP "+str(exc.code)+" "+detail) from exc
+        raise RuntimeError("Supabase rejected evidence sync: HTTP "+str(exc.code)) from exc
 
 def main():
     p=argparse.ArgumentParser(description="Mirror local hash-chain evidence to Supabase")
