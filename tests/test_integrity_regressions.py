@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from bct_computer.core import HashChainLedger, IntegrityStore
@@ -110,6 +111,18 @@ class IntegrityRegressionTests(unittest.TestCase):
     def test_quarantine_path_traversal_is_rejected(self):
         with self.assertRaises(ValueError):
             self.store.quarantine_copy("../outside.txt")
+
+    def test_concurrent_ledger_appends_preserve_chain(self):
+        ledger_path = self.state / "concurrent.jsonl"
+        def write_batch(worker):
+            local = HashChainLedger(ledger_path)
+            for index in range(10):
+                local.append("CONCURRENT", {"worker": worker, "index": index})
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            list(pool.map(write_batch, range(6)))
+        result = HashChainLedger(ledger_path).verify()
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["records"], 60)
 
     def test_ledger_truncation_breaks_chain(self):
         ledger = HashChainLedger(self.state / "evidence.jsonl")
