@@ -241,7 +241,6 @@ class WindowsJobObject:
     JOB_OBJECT_LIMIT_JOB_MEMORY = 0x00002000
     CREATE_SUSPENDED = 0x00000004
     PROCESS_SET_QUOTA = 0x0100
-    PROCESS_TERMINATE = 0x0001
 
     def __init__(self, memory_max_bytes: int, *, name: str | None = None) -> None:
         if os.name != "nt":
@@ -283,7 +282,7 @@ class WindowsJobObject:
         kernel32 = self._kernel32
         kernel32.OpenProcess.restype = ctypes.c_void_p
         kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
-        process = kernel32.OpenProcess(self.PROCESS_SET_QUOTA | self.PROCESS_TERMINATE, False, pid)
+        process = kernel32.OpenProcess(self.PROCESS_SET_QUOTA, False, pid)
         if not process:
             raise self._win_error("OpenProcess")
         try:
