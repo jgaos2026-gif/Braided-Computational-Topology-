@@ -1,13 +1,15 @@
 """Loopback-only JSON API for the BCT Computer three-room dashboard."""
 from __future__ import annotations
-import argparse,hmac,json,os,threading
+import argparse,hashlib,hmac,json,os,platform,threading
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
+from datetime import datetime,timezone
 from urllib.parse import urlparse
 from typing import Any
-from .core import HashChainLedger
+from .core import HashChainLedger,atomic_write
 from .governor import sample_system
 from .memory_braid import GateRejected,MemoryBraid
+from .linux_hardening import collect_linux_inventory
 _EVENT_LOCK=threading.RLock()
 
 def run_fault_injection():
@@ -48,7 +50,7 @@ class BCTRoomsHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers","Authorization, Content-Type"); self.send_header("Vary","Origin"); self.end_headers()
     def do_GET(self):
         path=urlparse(self.path).path
-        if path not in ("/api/health","/api/state","/api/events","/api/proof"): self._json(404,{"error":"not found"}); return
+        if path not in ("/api/health","/api/state","/api/events","/api/proof","/api/linux/inventory"): self._json(404,{"error":"not found"}); return
         try:
             if path=="/api/health":
                 t=sample_system(); self._json(200,{"ok":True,"service":"BCT Computer local rooms API","telemetry":t}); return
@@ -59,8 +61,26 @@ class BCTRoomsHandler(BaseHTTPRequestHandler):
                   "bct66":{"predictor_strands":54,"anchor_knots":9,"group_anchors":3,"total":66,
                     "status":"structural topology; live strand activity requires event-linked strand IDs"}}
                 secret=os.environ.get("BCT_MEMORY_SIGNING_KEY")
-                state["memory_braid"]=MemoryBraid(self.state_root/"memory-braid",signing_key=secret.encode()).status() if secret else {"configured":False,"status":"not configured; no memory admission claim"}
+                state["memory_braid"]=MemoryBraid(self.state_root/"memory-braid",signing_key=secret.encode(),ledger_path=self.state_root/"rooms-evidence.jsonl").status() if secret else {"configured":False,"status":"not configured; no memory admission claim"}
                 self._json(200,state); return
+            if path=="/api/linux/inventory":
+                if platform.system().lower()!="linux":
+                    self._json(501,{"error":"Linux inventory endpoint requires a Linux host; no Windows package inventory is substituted"})
+                    return
+                inventory=collect_linux_inventory()
+                raw=json.dumps(inventory,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
+                digest=hashlib.sha256(raw).hexdigest()
+                snapshot_id=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                snapshot_path=self.state_root/"linux-inventory"/(snapshot_id+".json")
+                atomic_write(snapshot_path,raw)
+                summary={"snapshot_id":snapshot_id,"sha256":digest,"packages":len(inventory["packages"]),
+                         "services":len(inventory["services"]),"listening_sockets":len(inventory["listening_sockets"]),
+                         "collection_errors":len(inventory["collection_errors"])}
+                with _EVENT_LOCK:
+                    self._ledger().append("LINUX_INVENTORY_CAPTURED",summary)
+                inventory["evidence"]=summary
+                self._json(200,inventory)
+                return
             ledger=self._ledger()
             with _EVENT_LOCK:
                 verification=ledger.verify(); records=[]
