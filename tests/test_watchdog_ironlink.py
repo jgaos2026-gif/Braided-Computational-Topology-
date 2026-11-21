@@ -8,7 +8,7 @@ class TestIronLink3(unittest.TestCase):
         self.calls = []
         self.link = IronLink3(signing_key=b"x" * 32, handlers={
             "resource.assess": lambda payload: self.calls.append(payload) or {"ok": True}
-        })
+        }, allowed_sources={"AVA": {"resource.assess"}})
 
     def test_authenticated_message_dispatches(self):
         msg = self.link.sign(message_id="m1", source="AVA", action="resource.assess", payload={"scope": "host"})
@@ -33,6 +33,10 @@ class TestIronLink3(unittest.TestCase):
     def test_unknown_action_rejected(self):
         with self.assertRaises(IronLinkError):
             self.link.sign(message_id="m1", source="AVA", action="shell.exec", payload={})
+
+    def test_untrusted_source_rejected(self):
+        with self.assertRaises(IronLinkError):
+            self.link.sign(message_id="m2", source="unknown", action="resource.assess", payload={})
 
 
 class TestWatchdog(unittest.TestCase):
