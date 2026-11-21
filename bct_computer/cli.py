@@ -12,6 +12,7 @@ from .core import HashChainLedger, IntegrityStore
 from .governor import recommendations, resource_profile, sample_system
 from .ava_bridge import AVAResourceBridge
 from .watchdog import AVAWatchdog
+from .pqc import self_test as pqc_self_test
 
 
 def _emit(obj):
@@ -70,6 +71,7 @@ def main():
     sub.add_parser("status", help="Control Room: read-only runtime identity")
     sub.add_parser("proof", help="Proof Room: verify local evidence ledger")
     sub.add_parser("braid", help="Braid Room: show tier policy and storage paths")
+    sub.add_parser("crypto-self-test", help="Run ephemeral post-quantum cryptography primitive checks")
     for name in ("enroll", "scan"):
         q = sub.add_parser(name)
         q.add_argument("--root", required=True, type=Path)
@@ -89,6 +91,10 @@ def main():
     wd.add_argument("--verify-every", type=int, default=12)
 
     a = p.parse_args()
+    if a.cmd == "crypto-self-test":
+        result = pqc_self_test()
+        _emit(result)
+        return 0 if result["passed"] else 1
     if a.cmd == "status":
         _emit({"platform": platform.platform(), "python": sys.version, "mode": "read-only reference runtime"})
         return 0
