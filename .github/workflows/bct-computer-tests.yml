@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Install package and cryptographic dependencies
+        run: python -m pip install -e .
       - name: Compile runtime and tests
         run: python -m compileall -q bct_computer tests
       - name: Run unit tests
