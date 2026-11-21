@@ -448,8 +448,9 @@ class SilenceMesh:
                 peer = self.nodes[peer_id]
                 if self._live(peer_id):
                     amount = min(node.level, peer.room())
-                    node.level -= amount
-                    peer.level += amount
+                    # Evacuation is an authorized maintenance transfer, but it
+                    # still crosses the directed membrane and honors quarantine.
+                    self._transfer(node, peer, amount, time.time())
             stranded = node.level
             if stranded > 1e-12:
                 self.ledger.append("STRANDED", {"id": node_id, "level": stranded})
