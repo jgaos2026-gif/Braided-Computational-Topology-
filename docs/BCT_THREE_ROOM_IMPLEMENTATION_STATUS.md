@@ -73,3 +73,8 @@ print(assess_profile(inventory, {"allowed_packages": [], "allowed_services": []}
 - End-to-end Windows and Linux hardware tests, resource-pressure benchmarks, endurance runs, and independent security review.
 
 A passing unit suite cannot close these gaps. All claims must remain tied to a commit, environment, exact test, and raw evidence.
+
+
+## Continuous integration validation
+
+This commit is used to trigger the Windows/Linux Python CI matrix. Record the resulting workflow run and any failures before promoting the implementation increment.
