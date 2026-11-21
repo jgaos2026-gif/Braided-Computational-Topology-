@@ -60,9 +60,9 @@ class TestSupabaseMemory(unittest.TestCase):
     def test_page_sync_requires_remote_chain_and_advances_witness(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
-        client.recall_page=lambda after_seq,limit: [row] if after_seq==0 else []
+        client.recall_page=lambda after_seq,limit: {"chain":{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]},"rows":[row] if after_seq==0 else []}
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/"witness.jsonl"; result=client.sync_verified_page(path)
-            self.assertEqual(result["state"],"PAGE_VERIFIED"); self.assertFalse(result["has_more"]); self.assertTrue(result["first_sync"])
+            self.assertEqual(result["state"],"PAGE_VERIFIED_WITNESS_ONLY"); self.assertEqual(result["verified"],1); self.assertFalse(result["has_more"]); self.assertTrue(result["first_sync"])
             witness=HashChainLedger(path).read_records(1)[-1]["details"]; self.assertEqual(witness["head"],row["entry_hash"])
 if __name__=="__main__":unittest.main()
