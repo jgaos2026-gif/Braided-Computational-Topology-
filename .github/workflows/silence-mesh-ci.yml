@@ -5,6 +5,7 @@ on:
     paths:
       - "bct_computer/silence_mesh.py"
       - "tests/test_silence_mesh.py"
+      - "windows/Install-BCTComputer-Candidate.ps1"
       - ".github/workflows/silence-mesh-ci.yml"
   push:
     branches: ["main", "feature/ava-os-workload-containment-v1"]
@@ -31,6 +32,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Compile
         run: python -m compileall -q bct_computer tests
+      - name: Parse Windows candidate installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/Install-BCTComputer-Candidate.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }
       - name: Three consecutive full-suite passes
         shell: bash
         run: |
