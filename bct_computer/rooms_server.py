@@ -10,8 +10,12 @@ from .memory_pipeline import MemoryBraidPipeline
 
 ROOT=Path(__file__).resolve().parent.parent
 DASHBOARD=ROOT/"rooms"/"index.html"
-DEFAULT_STATE=Path(os.environ.get("BCT_STATE",Path.home()/".local"/"share"/"JGA"/"BCTComputer"/"state"))
-DEFAULT_MEMORY=Path(os.environ.get("BCT_MEMORY_ROOT",Path.home()/".local"/"share"/"JGA"/"AVA"/"memory-braid"))
+if os.name=="nt":
+    DATA_HOME=Path(os.environ.get("LOCALAPPDATA",Path.home()/"AppData"/"Local"))/"JGA"
+else:
+    DATA_HOME=Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local"/"share"))/"JGA"
+DEFAULT_STATE=Path(os.environ.get("BCT_STATE",DATA_HOME/"BCTComputer"/"state"))
+DEFAULT_MEMORY=Path(os.environ.get("BCT_MEMORY_ROOT",DATA_HOME/"AVA"/"memory-braid"))
 
 def _json(handler:BaseHTTPRequestHandler,obj:dict,status:int=200)->None:
     data=json.dumps(obj,sort_keys=True,default=str).encode()
