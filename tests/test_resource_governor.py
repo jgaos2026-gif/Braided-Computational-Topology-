@@ -136,6 +136,18 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertTrue(decision["admitted"])
         self.assertEqual(bridge.complete("ava-task"), 512)
 
+    def test_ava_bridge_persists_memory_through_braid_store(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = AVAResourceBridge(
+                workload_budget_bytes=1024, host_reserve_bytes=128,
+                cache_budget_bytes=256, state_root=Path(tmp),
+                hot_state_budget_bytes=64, warm_state_budget_bytes=1024,
+            )
+            self.addCleanup(bridge.close)
+            bridge.put_memory("conversation:1", {"summary": "durable state"})
+            self.assertEqual(bridge.get_memory("conversation:1"), {"summary": "durable state"})
+            self.assertEqual(bridge.braid_status()["cold"]["logical_objects"], 1)
+
     def test_critical_pressure_releases_only_ava_cache(self):
         bridge = AVAResourceBridge(
             workload_budget_bytes=1024, host_reserve_bytes=128,
