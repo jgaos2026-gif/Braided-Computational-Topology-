@@ -228,7 +228,8 @@ class LiquidNode:
 class SilenceMesh:
     def __init__(self, reject_threshold: int = 5, master: bytes | None = None,
                  quarantine_secs: float = 30.0, max_age: float = 30.0,
-                 nonce_cache: int = 4096, ledger_path: str | Path | None = None):
+                 nonce_cache: int = 4096, ledger_path: str | Path | None = None,
+                 max_inbox: int = 256, max_payload_bytes: int = 65536):
         if isinstance(reject_threshold, bool) or not isinstance(reject_threshold, int) or reject_threshold < 1:
             raise SilenceMeshError("reject_threshold must be a positive integer")
         if not _finite(quarantine_secs) or quarantine_secs <= 0:
@@ -237,6 +238,10 @@ class SilenceMesh:
             raise SilenceMeshError("max_age must be finite and positive")
         if isinstance(nonce_cache, bool) or not isinstance(nonce_cache, int) or nonce_cache < 1:
             raise SilenceMeshError("nonce_cache must be a positive integer")
+        if isinstance(max_inbox, bool) or not isinstance(max_inbox, int) or max_inbox < 1:
+            raise SilenceMeshError("max_inbox must be a positive integer")
+        if isinstance(max_payload_bytes, bool) or not isinstance(max_payload_bytes, int) or max_payload_bytes < 1:
+            raise SilenceMeshError("max_payload_bytes must be a positive integer")
         if master is not None and (not isinstance(master, bytes) or len(master) < 32):
             raise SilenceMeshError("master key must contain at least 32 bytes")
         self.nodes: dict[str, LiquidNode] = {}
@@ -246,6 +251,7 @@ class SilenceMesh:
         self._master = master if master is not None else secrets.token_bytes(32)
         self.reject_threshold, self.quarantine_secs = reject_threshold, float(quarantine_secs)
         self.max_age, self.nonce_cache = float(max_age), nonce_cache
+        self.max_inbox, self.max_payload_bytes = max_inbox, max_payload_bytes
         self._strikes: dict[tuple[str, str], int] = {}
         self._quar: dict[tuple[str, str], float] = {}
         self._quar_dropped: dict[tuple[str, str], int] = {}
@@ -330,7 +336,19 @@ class SilenceMesh:
                         "secs": self.quarantine_secs})
                 return
             if self._live(membrane.dst):
-                self.nodes[membrane.dst].inbox.append((membrane.src, payload))
+                inbox = self.nodes[membrane.dst].inbox
+                if len(inbox) >= self.max_inbox:
+                    self.ledger.append("DROP", {"edge": [membrane.src, membrane.dst], "reason": "inbox_full"})
+                    return
+                try:
+                    payload_size = len(_canonical(payload))
+                except (TypeError, ValueError, OverflowError):
+                    self.ledger.append("DROP", {"edge": [membrane.src, membrane.dst], "reason": "payload_invalid"})
+                    return
+                if payload_size > self.max_payload_bytes:
+                    self.ledger.append("DROP", {"edge": [membrane.src, membrane.dst], "reason": "payload_too_large"})
+                    return
+                inbox.append((membrane.src, payload))
 
     def send(self, src: str, dst: str, payload: dict, now: float | None = None) -> None:
         with self._lock:
@@ -354,7 +372,7 @@ class SilenceMesh:
         if not _finite(current):
             return None
         with self._lock:
-            if not (self._live(src) and self._live(dst)):
+            if not self.ledger.verify() or not (self._live(src) and self._live(dst)):
                 return None
             previous = {src: None}
             queue = deque([src])
