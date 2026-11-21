@@ -81,7 +81,23 @@ class MemoryBraidPipeline:
                            "quarantine_path":str(target)})
             return result
         cold_path=self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")
-        if not cold_path.exists(): _atomic_write(cold_path,canonical_bytes(envelope))
+        try:
+            if cold_path.exists():
+                existing=json.loads(cold_path.read_text(encoding="utf-8"))
+                existing_digest=hashlib.sha256(canonical_bytes(existing["payload"])).hexdigest()
+                if existing.get("memory_id")!=memory_id or existing.get("sha256")!=digest or existing_digest!=digest:
+                    raise AdmissionRejected("verify","existing COLD object failed identity verification")
+                pocket.unlink()
+            else:
+                os.replace(pocket,cold_path)
+                if os.name=="posix":
+                    dfd=os.open(self.cold,os.O_RDONLY)
+                    try: os.fsync(dfd)
+                    finally: os.close(dfd)
+        except Exception:
+            target=self.quarantine/(pocket_id+".json")
+            if pocket.exists(): os.replace(pocket,target)
+            raise
         if admit_hot:
             self.hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
                                  "dependencies":dependencies,"pocket_id":pocket_id}
