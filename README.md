@@ -31,7 +31,7 @@ BCT Computer runs above the host operating system as a least-privilege user-mode
 
 The reference runtime observes state, hashes only explicitly enrolled folders, records timestamped hash-chained events, copies suspicious content into quarantine evidence, and restores only from a verified snapshot after explicit operator approval. A read-only three-room dashboard listens on loopback only. It does not silently delete or overwrite user files, disable Microsoft Defender, or expose a remote listener.
 
-## Memory braid
+## Post-quantum cryptography\n\nThe reference crypto boundary uses mandatory Ed25519 + ML-DSA-65 dual signatures, ML-KEM-768 key establishment, HKDF-SHA-256, and AES-256-GCM authenticated encryption. Algorithm identifiers are versioned and downgrade attempts fail closed. Run `python -m bct_computer.cli crypto-self-test` for ephemeral primitive checks. This does not yet mean every ledger, AVA memory, Supabase, Phoenix, Offline Trio, or room event is signed/encrypted; private-key custody, rotation, revocation, external trust anchors, independent interoperability, and security audit remain required. See [Post-Quantum Security Boundary](docs/POST_QUANTUM_SECURITY_BOUNDARY.md).\n\n## Memory braid
 
 AVA selects what memory to retrieve, retain, stage, and return to COLD. Candidates are stitched into the braid, placed in WARM verification pockets, staged on SSD, and passed through the Möbius certify/verify/validate gates before HOT RAM admission. Any failed gate is quarantined. COLD retrieval re-enters the same pipeline. VAULT is a separate sealed evidence-anchor tier.
 
