@@ -1,5 +1,6 @@
 import json
 import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -118,6 +119,25 @@ class IntegrityRegressionTests(unittest.TestCase):
         other = IntegrityStore(other_root, other_state)
         with self.assertRaises(ValueError):
             other.restore_file(snapshot, "a.txt", approved=True)
+
+    def test_restore_rolls_back_when_final_evidence_commit_fails(self):
+        snapshot = self.store.snapshot()
+        target = self.root / "a.txt"
+        target.write_text("preserve-current", encoding="utf-8")
+        append = self.store.ledger.append
+
+        def fail_verified(event, details=None):
+            if event == "RESTORE_VERIFIED":
+                raise OSError("simulated evidence commit failure")
+            return append(event, details)
+
+        with patch.object(self.store.ledger, "append", side_effect=fail_verified):
+            with self.assertRaises(OSError):
+                self.store.restore_file(snapshot, "a.txt", approved=True)
+        self.assertEqual(target.read_text(encoding="utf-8"), "preserve-current")
+        events = [row["event"] for row in self.store.ledger.read_all_records()]
+        self.assertIn("RESTORE_PREPARED", events)
+        self.assertIn("RESTORE_ROLLED_BACK", events)
 
     def test_restore_path_traversal_is_rejected(self):
         snapshot = self.store.snapshot()
