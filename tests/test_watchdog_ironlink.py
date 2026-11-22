@@ -82,8 +82,20 @@ class TestWatchdog(unittest.TestCase):
         events = []
         watchdog = AVAWatchdog(Bridge(), on_event=events.append)
         result = watchdog.scan_once()
-        self.assertEqual(result["health"], "OK")
+        self.assertEqual(result["health"], "EVIDENCE_UNAVAILABLE")
+        self.assertTrue(result["safe_mode"])
+        self.assertFalse(result["evidence_persisted"])
         self.assertEqual(len(events), 1)
+
+    def test_watchdog_without_any_evidence_sink_fails_closed(self):
+        class Bridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        result = AVAWatchdog(Bridge()).scan_once()
+        self.assertEqual(result["health"], "EVIDENCE_UNAVAILABLE")
+        self.assertTrue(result["safe_mode"])
+        self.assertFalse(result["evidence_persisted"])
 
     def test_unexpected_monitor_fault_enters_sticky_safe_mode(self):
         class Store:
