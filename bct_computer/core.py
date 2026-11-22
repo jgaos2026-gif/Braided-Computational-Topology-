@@ -22,6 +22,12 @@ def atomic_write(path: Path, data: bytes) -> None:
         with os.fdopen(fd, "wb") as f:
             f.write(data); f.flush(); os.fsync(f.fileno())
         os.replace(temp, path)
+        if os.name == "posix":
+            directory_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
     except Exception:
         try: os.unlink(temp)
         except OSError: pass
@@ -98,6 +104,10 @@ class HashChainLedger:
         return previous
 
     def append(self, event: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+        if not isinstance(event, str) or not event.strip():
+            raise ValueError("ledger event must be a non-empty string")
+        if details is not None and not isinstance(details, dict):
+            raise ValueError("ledger details must be an object")
         with self._thread_lock, self._file_lock():
             created = not self.path.exists()
             item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
@@ -124,7 +134,11 @@ class HashChainLedger:
     def verify(self) -> dict[str, Any]:
         with self._thread_lock, self._file_lock():
             head = self._head()
-            count = sum(1 for line in self._read_text() if line.strip()) if self.path.exists() else 0
+            if self.path.exists():
+                with self._read_text() as stream:
+                    count = sum(1 for line in stream if line.strip())
+            else:
+                count = 0
             return {"valid": True, "records": count, "head": head}
 
     def read_all_records(self) -> list[dict[str, Any]]:
@@ -184,7 +198,17 @@ class IntegrityStore:
         if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
         for p in sorted(self.root.rglob("*")):
             if not p.is_symlink() and p.is_file(): yield p
+
+    def _symlinks(self):
+        if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
+        for p in sorted(self.root.rglob("*")):
+            if p.is_symlink():
+                yield p
+
     def build_manifest(self):
+        unsafe = [p.relative_to(self.root).as_posix() for p in self._symlinks()]
+        if unsafe:
+            raise ValueError("Managed root contains symlinks: " + ", ".join(unsafe[:10]))
         return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
     def enroll(self):
         self._assert_state_paths()
@@ -224,9 +248,13 @@ class IntegrityStore:
 
     def scan(self):
         expected = self._load_anchored_manifest()["files"]
-        actual = {p.relative_to(self.root).as_posix(): p for p in self._files()}; results=[]
-        for rel in sorted(set(expected) | set(actual)):
-            if rel not in expected: status, old, new = "UNEXPECTED", None, sha256_file(actual[rel])
+        actual = {p.relative_to(self.root).as_posix(): p for p in self._files()}
+        symlinks = {p.relative_to(self.root).as_posix() for p in self._symlinks()}
+        results=[]
+        for rel in sorted(set(expected) | set(actual) | symlinks):
+            if rel in symlinks:
+                status, old, new = "SYMLINK", expected.get(rel), None
+            elif rel not in expected: status, old, new = "UNEXPECTED", None, sha256_file(actual[rel])
             elif rel not in actual: status, old, new = "MISSING", expected[rel], None
             else:
                 old, new = expected[rel], sha256_file(actual[rel]); status = "OK" if old == new else "CHANGED"
@@ -290,9 +318,15 @@ class IntegrityStore:
         if not approved:
             raise PermissionError("Restore requires explicit operator approval")
         raw_snapshot = Path(snapshot_dir)
-        if raw_snapshot.is_symlink():
-            raise ValueError("Snapshot directory cannot be a symlink")
-        snap = raw_snapshot.resolve()
+        try:
+            relative_snapshot = raw_snapshot.relative_to(self.snapshots)
+        except ValueError as exc:
+            raise ValueError("Recovery source must be inside this store's snapshot directory") from exc
+        if not relative_snapshot.parts:
+            raise ValueError("Recovery source must identify a snapshot generation")
+        snap = self._resolve_inside(self.snapshots, relative_snapshot.as_posix(), must_exist=True)
+        if not snap.is_dir():
+            raise ValueError("Recovery snapshot must be a directory")
         manifest_path = snap / "manifest.json"
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise ValueError("Snapshot manifest must be a regular file")
