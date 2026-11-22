@@ -135,7 +135,9 @@ def _linux_cpu() -> dict[str, Any]:
     try:
         first = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0].split()
         nums = [int(x) for x in first[1:]]
-        total = sum(nums)
+        # Linux guest and guest_nice counters are already included in user/nice.
+        # Sum the first eight fields only to avoid double-counting guest time.
+        total = sum(nums[:8])
         idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
         return {"load_average_1m_5m_15m": list(os.getloadavg()), "busy_ticks": total - idle, "total_ticks": total, "busy_percent": _busy_percent("Linux", idle, total)}
     except (OSError, ValueError, IndexError):
