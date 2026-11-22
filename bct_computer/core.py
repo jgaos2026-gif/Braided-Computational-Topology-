@@ -148,17 +148,72 @@ class IntegrityStore:
         for rel, digest in m["files"].items():
             src = self.root / rel; out = dest / rel; out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, out)
             if sha256_file(out) != digest: raise IOError("Snapshot verification failed: " + rel)
-        payload = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(dest / "manifest.json", payload)
-        self.ledger.append("SNAPSHOT_CREATED", {"generation": generation, "files": len(m["files"]) }); return dest
+        payload = json.dumps(m, sort_keys=True, indent=2).encode("utf-8")
+        atomic_write(dest / "manifest.json", payload)
+        manifest_sha256 = hashlib.sha256(payload).hexdigest()
+        self.ledger.append("SNAPSHOT_CREATED", {
+            "generation": generation, "files": len(m["files"]),
+            "manifest_sha256": manifest_sha256,
+        })
+        return dest
+
+    def _verify_snapshot_anchor(self, snapshot: Path, manifest_bytes: bytes) -> dict[str, Any]:
+        """Require the manifest digest recorded when this snapshot was created."""
+        if snapshot.is_symlink():
+            raise ValueError("Snapshot directory cannot be a symlink")
+        try:
+            snapshot.relative_to(self.snapshots.resolve())
+        except ValueError as exc:
+            raise ValueError("Recovery source is not inside this store's snapshot directory") from exc
+        digest = hashlib.sha256(manifest_bytes).hexdigest()
+        generation = snapshot.name
+        records = self.ledger.read_records(limit=1_000_000)
+        anchored = any(
+            item.get("event") == "SNAPSHOT_CREATED"
+            and item.get("details", {}).get("generation") == generation
+            and item.get("details", {}).get("manifest_sha256") == digest
+            for item in records
+        )
+        if not anchored:
+            raise ValueError("Snapshot manifest is not anchored to a verified local evidence record")
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
+            raise ValueError("Snapshot manifest schema is invalid")
+        return manifest
+
     def restore_file(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
-        if not approved: raise PermissionError("Restore requires explicit operator approval")
-        snap = Path(snapshot_dir).resolve(); manifest = json.loads((snap / "manifest.json").read_text(encoding="utf-8")); expected = manifest["files"].get(relative_path)
-        if not expected: raise ValueError("File absent from snapshot manifest")
-        source = (snap / relative_path).resolve()
-        if snap not in source.parents or not source.is_file() or sha256_file(source) != expected: raise ValueError("Recovery source failed path or hash verification")
-        target = (self.root / relative_path).resolve()
-        if self.root not in target.parents: raise ValueError("Restore target escapes enrolled root")
-        if target.exists(): self.quarantine_copy(relative_path)
+        if not approved:
+            raise PermissionError("Restore requires explicit operator approval")
+        raw_snapshot = Path(snapshot_dir)
+        if raw_snapshot.is_symlink():
+            raise ValueError("Snapshot directory cannot be a symlink")
+        snap = raw_snapshot.resolve()
+        manifest_path = snap / "manifest.json"
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise ValueError("Snapshot manifest must be a regular file")
+        manifest = self._verify_snapshot_anchor(snap, manifest_path.read_bytes())
+        if not isinstance(relative_path, str) or not relative_path or Path(relative_path).is_absolute():
+            raise ValueError("Recovery path must be a non-empty relative path")
+        expected = manifest["files"].get(relative_path)
+        if not isinstance(expected, str) or len(expected) != 64:
+            raise ValueError("File absent from snapshot manifest")
+        source_path = snap / relative_path
+        if source_path.is_symlink():
+            raise ValueError("Recovery source cannot be a symlink")
+        source = source_path.resolve()
+        if snap not in source.parents or not source.is_file() or sha256_file(source) != expected:
+            raise ValueError("Recovery source failed path or hash verification")
+        target_path = self.root / relative_path
+        if target_path.is_symlink():
+            raise ValueError("Restore target cannot be a symlink")
+        target = target_path.resolve()
+        if self.root not in target.parents:
+            raise ValueError("Restore target escapes enrolled root")
+        if target.exists():
+            self.quarantine_copy(relative_path)
         atomic_write(target, source.read_bytes())
-        if sha256_file(target) != expected: raise IOError("Restored file failed post-write verification")
-        self.ledger.append("RESTORE_VERIFIED", {"path": relative_path, "sha256": expected, "snapshot": snap.name})
+        if sha256_file(target) != expected:
+            raise IOError("Restored file failed post-write verification")
+        self.ledger.append("RESTORE_VERIFIED", {
+            "path": relative_path, "sha256": expected, "snapshot": snap.name,
+        })
