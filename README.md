@@ -116,6 +116,14 @@ bash linux/install-ava-resource-governor.sh
 Both installers create a user-level virtual environment, run the repository tests before staging code, and do not require administrator/root access. They do not register services, install kernel modules, alter Defender, or modify global PATH. Existing application code directories are not overwritten.
 
 
+## Ready Guard system integration
+
+Ready Guard is the repository-wide readiness, integrity, fault-response, and recovery coordination workstream for BCT Computer. It connects existing components without creating a parallel application or bypassing their authority boundaries.
+
+See [Ready Guard System Integration](docs/READY_GUARD_SYSTEM_INTEGRATION.md) for the lifecycle, component responsibilities, current implementation boundaries, adversarial test matrix, and staged release gates.
+
+**Current status:** integration in progress. The current branch adds local evidence anchoring for snapshot manifests and regression tests for tampered/foreign snapshots. The full suite has not yet been run in this editing session, and the complete governed containment, independent SB712 witness, and Phoenix recovery workflow are not implemented.
+
 ## BCT Computer three-room runtime (reference increment)
 
 Run the read-only local console:
