@@ -139,11 +139,38 @@ class HashChainLedger:
 class IntegrityStore:
     """Explicitly enrolled directory monitor. Scans never alter source files."""
     def __init__(self, root: Path, state_dir: Path):
-        self.root = Path(root).resolve(); self.state = Path(state_dir).resolve()
+        raw_root, raw_state = Path(root).expanduser(), Path(state_dir).expanduser()
+        if raw_root.is_symlink() or raw_state.is_symlink():
+            raise ValueError("Managed root and state directory cannot be symlinks")
+        self.root, self.state = raw_root.resolve(), raw_state.resolve()
         if self.root == self.state or self.root in self.state.parents or self.state in self.root.parents:
             raise ValueError("Managed root and state directory must be separate, non-nested paths")
+        if not self.root.is_dir():
+            raise FileNotFoundError(str(self.root))
+        self.state.mkdir(parents=True, exist_ok=True)
         self.manifest_path = self.state / "manifest.json"; self.quarantine = self.state / "quarantine"; self.snapshots = self.state / "snapshots"
         self.ledger = HashChainLedger(self.state / "evidence.jsonl")
+
+    @staticmethod
+    def _resolve_inside(base: Path, relative_path: str, *, must_exist: bool) -> Path:
+        if (not isinstance(relative_path, str) or not relative_path or "\\" in relative_path
+                or Path(relative_path).is_absolute()
+                or any(part in ("", ".", "..") for part in relative_path.split("/"))):
+            raise ValueError("Path must be a safe non-empty relative POSIX path")
+        candidate = base
+        for part in relative_path.split("/"):
+            candidate = candidate / part
+            if candidate.is_symlink():
+                raise ValueError("Path components cannot be symlinks")
+        resolved = candidate.resolve(strict=must_exist)
+        if base.resolve() not in resolved.parents:
+            raise ValueError("Path escapes its managed directory")
+        return resolved
+
+    def _assert_state_paths(self) -> None:
+        for path in (self.state, self.manifest_path, self.quarantine, self.snapshots):
+            if path.is_symlink():
+                raise ValueError("Integrity state paths cannot be symlinks")
     def _files(self):
         if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
         for p in sorted(self.root.rglob("*")):
@@ -196,13 +223,20 @@ class IntegrityStore:
         self.ledger.append("INTEGRITY_SCAN", {"findings": len(results), "issues": sum(x["status"] != "OK" for x in results)})
         return results
     def quarantine_copy(self, relative_path: str) -> Path:
-        source = (self.root / relative_path).resolve()
-        if self.root not in source.parents or source.is_symlink() or not source.is_file(): raise ValueError("Path must be a regular file inside enrolled root")
-        digest = sha256_file(source); target = self.quarantine / (digest[:16] + "-" + source.name + ".evidence"); target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.exists(): shutil.copy2(source, target)
+        self._assert_state_paths()
+        source = self._resolve_inside(self.root, relative_path, must_exist=True)
+        if not source.is_file(): raise ValueError("Quarantine source must be a regular file")
+        digest = sha256_file(source)
+        target = self.quarantine / (digest[:16] + "-" + source.name + ".evidence")
+        self.quarantine.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink(): raise ValueError("Quarantine evidence path cannot be a symlink")
+        if not target.exists(): atomic_write(target, source.read_bytes())
         if sha256_file(target) != digest: raise IOError("Quarantine copy hash mismatch")
-        self.ledger.append("QUARANTINE_COPY_VERIFIED", {"path": relative_path, "sha256": digest, "evidence": target.name}); return target
+        self.ledger.append("QUARANTINE_COPY_VERIFIED", {"path": relative_path, "sha256": digest, "evidence": target.name})
+        return target
     def snapshot(self) -> Path:
+        self._assert_state_paths()
+        self.snapshots.mkdir(parents=True, exist_ok=True)
         m = self.build_manifest(); generation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"); dest = self.snapshots / generation; dest.mkdir(parents=True, exist_ok=False)
         for rel, digest in m["files"].items():
             src = self.root / rel; out = dest / rel; out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, out)
@@ -256,18 +290,10 @@ class IntegrityStore:
         expected = manifest["files"].get(relative_path)
         if not isinstance(expected, str) or len(expected) != 64:
             raise ValueError("File absent from snapshot manifest")
-        source_path = snap / relative_path
-        if source_path.is_symlink():
-            raise ValueError("Recovery source cannot be a symlink")
-        source = source_path.resolve()
-        if snap not in source.parents or not source.is_file() or sha256_file(source) != expected:
+        source = self._resolve_inside(snap, relative_path, must_exist=True)
+        if not source.is_file() or sha256_file(source) != expected:
             raise ValueError("Recovery source failed path or hash verification")
-        target_path = self.root / relative_path
-        if target_path.is_symlink():
-            raise ValueError("Restore target cannot be a symlink")
-        target = target_path.resolve()
-        if self.root not in target.parents:
-            raise ValueError("Restore target escapes enrolled root")
+        target = self._resolve_inside(self.root, relative_path, must_exist=False)
         if target.exists():
             self.quarantine_copy(relative_path)
         atomic_write(target, source.read_bytes())
