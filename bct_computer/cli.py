@@ -13,6 +13,11 @@ from .governor import recommendations, resource_profile, sample_system
 from .ava_bridge import AVAResourceBridge
 from .watchdog import AVAWatchdog
 
+if os.name == "nt":
+    JGA_DATA_HOME = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "JGA"
+else:
+    JGA_DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "JGA"
+
 
 def _emit(obj):
     print(json.dumps(obj, indent=2, sort_keys=True, default=str))
@@ -83,7 +88,7 @@ def main():
     gov.add_argument("--output", type=Path, default=None, help="optional bounded JSONL telemetry log")
 
     wd = sub.add_parser("watchdog", help="Run AVA Watchdog / Phoenix Patrol")
-    wd.add_argument("--state-root", type=Path, default=Path.home() / ".local" / "share" / "JGA" / "AVA" / "braid")
+    wd.add_argument("--state-root", type=Path, default=JGA_DATA_HOME / "AVA" / "braid")
     wd.add_argument("--interval", type=float, default=5.0)
     wd.add_argument("--scans", type=int, default=0, help="0 runs until Ctrl+C")
     wd.add_argument("--verify-every", type=int, default=12)
@@ -93,12 +98,12 @@ def main():
         _emit({"platform": platform.platform(), "python": sys.version, "mode": "read-only reference runtime"})
         return 0
     if a.cmd == "proof":
-        path = Path(os.environ.get("BCT_STATE", Path.home() / ".local" / "share" / "JGA" / "BCTComputer" / "state"))
+        path = Path(os.environ.get("BCT_STATE", JGA_DATA_HOME / "BCTComputer" / "state"))
         result = HashChainLedger(path / "evidence.jsonl").verify()
         _emit({"ledger_path": str(path / "evidence.jsonl"), **result})
         return 0
     if a.cmd == "braid":
-        root = Path(os.environ.get("BCT_ROOT", Path.home() / ".local" / "share" / "JGA" / "BCTComputer"))
+        root = Path(os.environ.get("BCT_ROOT", JGA_DATA_HOME / "BCTComputer"))
         _emit({"HOT": "bounded in-process working set (RAM)", "WARM": "staged dependencies and indexes (SSD)", "COLD": "snapshots, manifests and evidence (SSD/external media)", "root": str(root), "status": "policy view only; automatic tier migration is not enabled"})
         return 0
     if a.cmd == "governor":
@@ -107,6 +112,25 @@ def main():
         if a.samples < 0:
             p.error("--samples cannot be negative")
         return _governor(a)
+    if a.cmd == "watchdog":
+        if a.interval < 1.0 or a.interval > 3600:
+            p.error("--interval must be between 1 and 3600 seconds")
+        if a.scans < 0:
+            p.error("--scans cannot be negative")
+        if a.verify_every < 1:
+            p.error("--verify-every must be positive")
+        bridge = AVAResourceBridge.for_host(state_root=a.state_root)
+        watchdog = AVAWatchdog(
+            bridge,
+            interval_seconds=a.interval,
+            verify_every=a.verify_every,
+            event_log=a.state_root / "watchdog-events.jsonl",
+        )
+        try:
+            watchdog.run(scans=a.scans)
+        finally:
+            bridge.close()
+        return 2 if watchdog.safe_mode else 0
 
     store = IntegrityStore(a.root, a.state)
     if a.cmd == "enroll":
