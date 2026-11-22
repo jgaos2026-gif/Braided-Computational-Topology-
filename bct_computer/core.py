@@ -127,6 +127,15 @@ class HashChainLedger:
             count = sum(1 for line in self._read_text() if line.strip()) if self.path.exists() else 0
             return {"valid": True, "records": count, "head": head}
 
+    def read_all_records(self) -> list[dict[str, Any]]:
+        """Return all records only after verifying the complete chain under lock."""
+        with self._thread_lock, self._file_lock():
+            self._head()
+            if not self.path.exists():
+                return []
+            with self._read_text() as stream:
+                return [json.loads(line) for line in stream if line.strip()]
+
     def read_records(self, limit: int = 100) -> list[dict[str, Any]]:
         if limit < 1: raise ValueError("limit must be positive")
         with self._thread_lock, self._file_lock():
