@@ -153,9 +153,39 @@ class IntegrityStore:
     def enroll(self):
         m = self.build_manifest(); data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(self.manifest_path, data)
         self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
+    def _load_anchored_manifest(self) -> dict[str, Any]:
+        if self.manifest_path.is_symlink() or not self.manifest_path.is_file():
+            raise FileNotFoundError("A regular enrolled manifest is required; run enroll()")
+        manifest_bytes = self.manifest_path.read_bytes()
+        manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
+        records = self.ledger.read_records(limit=1_000_000)
+        baseline = next((item for item in reversed(records)
+                         if item.get("event") == "BASELINE_ENROLLED"), None)
+        if baseline is None:
+            raise ValueError("No enrolled baseline exists in the verified evidence ledger")
+        details = baseline.get("details")
+        if (not isinstance(details, dict)
+                or details.get("manifest_sha256") != manifest_digest):
+            raise ValueError("Enrolled manifest does not match its evidence-ledger anchor")
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+        if (not isinstance(manifest, dict) or manifest.get("schema") != 1
+                or manifest.get("root_label") != self.root.name
+                or not isinstance(manifest.get("files"), dict)):
+            raise ValueError("Enrolled manifest schema or root identity is invalid")
+        for relative, digest in manifest["files"].items():
+            if (not isinstance(relative, str) or not relative or "\\" in relative
+                    or Path(relative).is_absolute()
+                    or any(part in ("", ".", "..") for part in relative.split("/"))):
+                raise ValueError("Enrolled manifest contains an unsafe relative path")
+            if (not isinstance(digest, str) or len(digest) != 64
+                    or any(char not in "0123456789abcdef" for char in digest)):
+                raise ValueError("Enrolled manifest contains an invalid SHA-256 digest")
+        if details.get("files") != len(manifest["files"]):
+            raise ValueError("Enrolled manifest file count differs from its evidence anchor")
+        return manifest
+
     def scan(self):
-        if not self.manifest_path.is_file(): raise FileNotFoundError("Run enroll() before scan()")
-        expected = json.loads(self.manifest_path.read_text(encoding="utf-8"))["files"]
+        expected = self._load_anchored_manifest()["files"]
         actual = {p.relative_to(self.root).as_posix(): p for p in self._files()}; results=[]
         for rel in sorted(set(expected) | set(actual)):
             if rel not in expected: status, old, new = "UNEXPECTED", None, sha256_file(actual[rel])
