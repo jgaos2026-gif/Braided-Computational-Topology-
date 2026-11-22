@@ -60,7 +60,8 @@ class MemoryBraidPipeline:
     @property
     def hot(self):
         """Read-only snapshot; callers cannot mutate the internal HOT index."""
-        return MappingProxyType(copy.deepcopy(self._hot))
+        with self._process_lock:
+            return MappingProxyType(copy.deepcopy(self._hot))
 
     def _gate(self,name:str,passed:bool,reason:str,digest:str)->dict[str,Any]:
         event={"gate":name,"passed":bool(passed),"reason":reason,"sha256":digest,
@@ -83,7 +84,24 @@ class MemoryBraidPipeline:
         safe_payload=json.loads(payload_bytes.decode("utf-8"))
         safe_provenance=json.loads(canonical_bytes(provenance).decode("utf-8"))
         safe_dependencies=list(dependencies)
-        digest=hashlib.sha256(payload_bytes).hexdigest(); pocket_id=uuid.uuid4().hex
+        digest=hashlib.sha256(payload_bytes).hexdigest()
+        identity_suffix="."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json"
+        existing_paths=list(self.cold.glob("*"+identity_suffix))
+        if len(existing_paths)>1:
+            raise AdmissionRejected("verify","multiple COLD objects claim the same memory identity")
+        if existing_paths:
+            existing_path=existing_paths[0]
+            if existing_path.is_symlink() or not existing_path.is_file():
+                raise AdmissionRejected("verify","existing COLD identity path is unsafe")
+            try:
+                existing=json.loads(existing_path.read_text(encoding="utf-8"))
+                existing_digest=hashlib.sha256(canonical_bytes(existing["payload"])).hexdigest()
+            except (OSError,ValueError,KeyError,TypeError) as exc:
+                raise AdmissionRejected("verify","existing COLD identity is malformed") from exc
+            if (existing.get("memory_id")!=memory_id or existing.get("sha256")!=existing_digest
+                    or existing_digest!=digest):
+                raise AdmissionRejected("validate","memory_id is already bound to different or invalid content")
+        pocket_id=uuid.uuid4().hex
         envelope={"memory_id":memory_id,"payload":safe_payload,"provenance":safe_provenance,"dependencies":safe_dependencies,
                   "sha256":digest,"pocket_id":pocket_id}
         pocket=self.warm/(pocket_id+".json"); _atomic_write(pocket,canonical_bytes(envelope))
@@ -210,6 +228,7 @@ class MemoryBraidPipeline:
         with self._process_lock:
             return self._hot.pop(memory_id,None) is not None
     def status(self)->dict[str,int]:
-        return {"hot_items":len(self._hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
-                "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
-                "gate_events":len(self.events)}
+        with self._process_lock:
+            return {"hot_items":len(self._hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
+                    "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
+                    "gate_events":len(self.events)}
