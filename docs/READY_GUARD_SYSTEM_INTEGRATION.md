@@ -181,3 +181,29 @@ This branch is a reviewable integration change. Do not merge to `main` until:
 - test output is attached to the PR;
 - documentation and implementation statuses agree;
 - no unsupported certification, Navy approval, zero-loss, zero-freeze, or OS-wide protection claims remain.
+
+
+## 10. Current branch implementation notes (2026-11-22)
+
+The following code increments are present on this review branch. They are implementation changes, not a claim of successful test execution or independent security verification.
+
+| Area | Branch change | Remaining boundary |
+|---|---|---|
+| Baseline integrity | Enrollment manifest digest is anchored in the local evidence ledger; scans reject a modified or unanchored manifest | The ledger is local and can be rewritten by an attacker with control of the state directory |
+| Snapshot restore | Snapshot manifest digest must match a recorded snapshot event; foreign/unanchored snapshots and symlinked generation paths are rejected | Legacy snapshots without an anchor are rejected; migration tooling is not implemented |
+| Filesystem operations | Regular-file/no-follow ledger access, symlink checks, streaming atomic quarantine/restore copies, symlink findings in managed roots | Windows reparse-point and race-resistant handle-relative traversal still require native Windows validation |
+| Watchdog | Unexpected monitor exceptions, missing durable event log, log write failures, and notification failures enter safe mode; safe-mode latch is reconstructed from the event log on restart | Event log is local JSONL, not independently signed; deleting or rewriting it can defeat restart persistence |
+| IronLink 3 | Strict envelope fields and canonical JSON payload; replay history is not evicted when the bounded in-process window fills | Replay state is not durable across process restart and is not a cross-process/network security boundary |
+| BraidStore | HOT cache stores canonical immutable bytes and verifies digest/metadata on reads; COLD object and shard symlinks are rejected | SQLite/database and directory race hardening still needs platform-specific review |
+| Memory Braid | Admission transitions serialize; caller-owned objects are detached; one memory ID cannot silently bind to conflicting content; COLD digest format is validated | Certify remains provenance completeness, not signature verification or independent witness |
+| Resource Governor | Rejects malformed/non-finite telemetry ratios and non-integer resource budgets | Observe/recommend prototype; no OS-wide process control or measured freeze-prevention claim |
+| Supabase evidence mirror | Complete local hash chain is verified before any remote upload | Remote mirror is not an independent witness; credentials/retention/admin separation remain external obligations |
+| CLI | Watchdog command now creates the bridge, runs the monitor, closes storage, and returns nonzero in safe mode | No privileged SB688 containment or Phoenix restore is invoked |
+| Three rooms | API reports conservative per-domain readiness and never marks Ready Guard ready while critical domains are missing; empty ledgers are not shown as verified evidence | Loopback read-only console only; no authenticated remote controls |
+
+### Validation state
+
+- New regression tests cover the listed changes.
+- The connected GitHub Actions interface showed failed runs for an earlier PR head. Workflow job logs were unavailable, and no successful run for the current branch head has been established.
+- No tests should be described as passing until a fresh full Windows/Linux CI run completes and the raw job results are reviewed.
+- The pull request remains draft and must not be merged on the strength of documentation or source inspection alone.
