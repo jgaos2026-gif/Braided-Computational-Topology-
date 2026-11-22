@@ -87,6 +87,31 @@ class TestWatchdog(unittest.TestCase):
         self.assertFalse(result["evidence_persisted"])
         self.assertEqual(len(events), 1)
 
+    def test_safe_mode_latch_survives_watchdog_restart(self):
+        class Bridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.jsonl"
+            log.write_text(json.dumps({"health": "WATCHDOG_FAULT", "safe_mode": True}) + "\n", encoding="utf-8")
+            watchdog = AVAWatchdog(Bridge(), event_log=log)
+            self.assertTrue(watchdog.safe_mode)
+            result = watchdog.scan_once()
+            self.assertEqual(result["health"], "SAFE_MODE")
+            self.assertTrue(result["safe_mode"])
+
+    def test_malformed_watchdog_log_latches_safe_mode(self):
+        class Bridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.jsonl"
+            log.write_text("{not-json}\n", encoding="utf-8")
+            watchdog = AVAWatchdog(Bridge(), event_log=log)
+            self.assertTrue(watchdog.safe_mode)
+
     def test_watchdog_without_any_evidence_sink_fails_closed(self):
         class Bridge:
             state_store = None
