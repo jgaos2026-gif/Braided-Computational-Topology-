@@ -8,6 +8,18 @@ from bct_computer import cli
 
 
 class TestCLI(unittest.TestCase):
+    def test_enroll_cli_requires_and_passes_replacement_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["bct-computer", "enroll", "--root", tmp, "--state", str(Path(tmp) / "state"),
+                    "--replace", "--reason", "approved maintenance"]
+            with patch.object(sys, "argv", argv), patch.object(cli, "IntegrityStore") as store_type:
+                store_type.return_value.enroll.return_value = {"files": {"a.txt": "0" * 64}}
+                result = cli.main()
+        self.assertEqual(result, 0)
+        store_type.return_value.enroll.assert_called_once_with(
+            approved=True, reason="approved maintenance"
+        )
+
     def test_watchdog_command_constructs_bridge_runs_and_closes(self):
         bridge = MagicMock()
         watchdog = MagicMock()
