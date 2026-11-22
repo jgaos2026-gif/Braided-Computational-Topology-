@@ -106,6 +106,30 @@ class TestResourceGovernor(unittest.TestCase):
                 self.assertEqual(status["cold"]["logical_objects"], 1)
                 self.assertTrue(store.verify()["valid"])
 
+    def test_braid_store_returned_hot_value_cannot_mutate_cached_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024) as store:
+                store.put("k", {"safe": True})
+                returned = store.get("k")
+                returned["safe"] = False
+                self.assertEqual(store.get("k"), {"safe": True})
+
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_braid_store_rejects_symlinked_cold_blob(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "store"
+            with BraidStore(root, warm_max_bytes=0) as store:
+                result = store.put("k", {"safe": True})
+                digest = result["sha256"]
+                blob = root / "cold" / digest[:2] / (digest[2:] + ".z")
+                external = Path(tmp) / "external.z"
+                external.write_bytes(blob.read_bytes())
+                store.hot.clear()
+                blob.unlink()
+                blob.symlink_to(external)
+                with self.assertRaises(TierIntegrityError):
+                    store.verify()
+
     def test_braid_store_oversized_update_does_not_return_stale_hot_value(self):
         with tempfile.TemporaryDirectory() as tmp:
             with BraidStore(Path(tmp), hot_max_bytes=20, warm_max_bytes=0) as store:
