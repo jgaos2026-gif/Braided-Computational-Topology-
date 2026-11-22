@@ -52,6 +52,26 @@ class TestResourceGovernor(unittest.TestCase):
         items = recommendations({"memory": {}})
         self.assertEqual(items[0]["code"], "MEMORY_TELEMETRY_UNAVAILABLE")
 
+    def test_invalid_memory_ratios_fail_closed_as_unknown(self):
+        for ratio in (float("nan"), float("inf"), -0.1, 1.1, True, "0.2"):
+            with self.subTest(ratio=ratio):
+                items = recommendations({"memory": {"available_ratio": ratio}})
+                self.assertEqual(items[0]["level"], "unknown")
+                self.assertEqual(items[0]["code"], "MEMORY_TELEMETRY_UNAVAILABLE")
+
+    def test_workload_gate_rejects_non_integer_byte_estimates(self):
+        gate = WorkloadGate(1024)
+        for requested in (1.5, True, "100"):
+            with self.subTest(requested=requested):
+                with self.assertRaises(ValueError):
+                    gate.admit("job", requested, available_bytes=2048)
+        self.assertFalse(gate.admit("job", 100, available_bytes=-1)["admitted"])
+
+    def test_bounded_cache_rejects_non_integer_byte_sizes(self):
+        cache = BoundedCache(100)
+        with self.assertRaises(ValueError):
+            cache.put("bad", "value", 1.5)
+
     def test_workload_gate_enforces_budget_and_release(self):
         gate = WorkloadGate(1000, reserve_bytes=100)
         accepted = gate.admit("ava-job-1", 500, available_bytes=900)
