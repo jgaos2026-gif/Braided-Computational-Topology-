@@ -413,11 +413,34 @@ class IntegrityStore:
         if not source.is_file() or sha256_file(source) != expected:
             raise ValueError("Recovery source failed path or hash verification")
         target = self._resolve_inside(self.root, relative_path, must_exist=False)
-        if target.exists():
-            self.quarantine_copy(relative_path)
-        atomic_copy(source, target)
-        if sha256_file(target) != expected:
-            raise IOError("Restored file failed post-write verification")
-        self.ledger.append("RESTORE_VERIFIED", {
+        if target.exists() and not target.is_file():
+            raise ValueError("Restore target must be a regular file when it exists")
+        target_existed = target.exists()
+        backup_path = self.quarantine_copy(relative_path) if target_existed else None
+        self.ledger.append("RESTORE_PREPARED", {
             "path": relative_path, "sha256": expected, "snapshot": snap.name,
+            "target_existed": target_existed,
         })
+        try:
+            atomic_copy(source, target)
+            if sha256_file(target) != expected:
+                raise IOError("Restored file failed post-write verification")
+            self.ledger.append("RESTORE_VERIFIED", {
+                "path": relative_path, "sha256": expected, "snapshot": snap.name,
+            })
+        except Exception:
+            # If final verification or its evidence append fails, restore the
+            # prior target from its already-verified quarantine copy.
+            try:
+                if backup_path is not None and backup_path.is_file():
+                    atomic_copy(backup_path, target)
+                elif not target_existed and target.exists():
+                    target.unlink()
+            finally:
+                try:
+                    self.ledger.append("RESTORE_ROLLED_BACK", {
+                        "path": relative_path, "sha256": expected, "snapshot": snap.name,
+                    })
+                except Exception:
+                    pass
+            raise
