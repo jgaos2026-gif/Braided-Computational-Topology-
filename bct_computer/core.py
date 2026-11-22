@@ -183,6 +183,40 @@ class HashChainLedger:
                 count = 0
             return {"valid": True, "records": count, "head": head}
 
+    def find_last_event(self, event: str) -> dict[str, Any] | None:
+        """Find the latest event using bounded memory after verifying the full chain."""
+        with self._thread_lock, self._file_lock():
+            self._head()
+            if not self.path.exists():
+                return None
+            found = None
+            with self._read_text() as stream:
+                for line in stream:
+                    if line.strip():
+                        item = json.loads(line)
+                        if item.get("event") == event:
+                            found = item
+            return found
+
+    def has_event(self, event: str, details_match: dict[str, Any]) -> bool:
+        """Check for an event with exact detail fields after full-chain verification."""
+        if not isinstance(details_match, dict):
+            raise ValueError("details_match must be an object")
+        with self._thread_lock, self._file_lock():
+            self._head()
+            if not self.path.exists():
+                return False
+            with self._read_text() as stream:
+                for line in stream:
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    details = item.get("details")
+                    if (item.get("event") == event and isinstance(details, dict)
+                            and all(details.get(key) == value for key, value in details_match.items())):
+                        return True
+            return False
+
     def read_all_records(self) -> list[dict[str, Any]]:
         """Return all records only after verifying the complete chain under lock."""
         with self._thread_lock, self._file_lock():
@@ -264,9 +298,7 @@ class IntegrityStore:
             raise FileNotFoundError("A regular enrolled manifest is required; run enroll()")
         manifest_bytes = self.manifest_path.read_bytes()
         manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
-        records = self.ledger.read_records(limit=1_000_000)
-        baseline = next((item for item in reversed(records)
-                         if item.get("event") == "BASELINE_ENROLLED"), None)
+        baseline = self.ledger.find_last_event("BASELINE_ENROLLED")
         if baseline is None:
             raise ValueError("No enrolled baseline exists in the verified evidence ledger")
         details = baseline.get("details")
@@ -343,12 +375,9 @@ class IntegrityStore:
             raise ValueError("Recovery source is not inside this store's snapshot directory") from exc
         digest = hashlib.sha256(manifest_bytes).hexdigest()
         generation = snapshot.name
-        records = self.ledger.read_records(limit=1_000_000)
-        anchored = any(
-            item.get("event") == "SNAPSHOT_CREATED"
-            and item.get("details", {}).get("generation") == generation
-            and item.get("details", {}).get("manifest_sha256") == digest
-            for item in records
+        anchored = self.ledger.has_event(
+            "SNAPSHOT_CREATED",
+            {"generation": generation, "manifest_sha256": digest},
         )
         if not anchored:
             raise ValueError("Snapshot manifest is not anchored to a verified local evidence record")
