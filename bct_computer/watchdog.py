@@ -43,10 +43,12 @@ class AVAWatchdog:
         self.safe_mode = self._load_safe_mode()
 
     def _load_safe_mode(self) -> bool:
-        if self.event_log is None or not self.event_log.exists():
+        if self.event_log is None:
             return False
-        if self.event_log.is_symlink():
-            raise ValueError("Watchdog event log cannot be a symlink")
+        if self.event_log.is_symlink() or self.event_log.parent.is_symlink():
+            raise ValueError("Watchdog event log path cannot contain a symlink")
+        if not self.event_log.exists():
+            return False
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(self.event_log, flags)
         try:
