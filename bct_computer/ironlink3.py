@@ -29,8 +29,8 @@ class IronLink3:
             raise ValueError("explicit callable handlers are required")
         if not allowed_sources or any(not source or not actions for source, actions in allowed_sources.items()):
             raise ValueError("explicit source/action allowlist is required")
-        if max_seen_messages < 1:
-            raise ValueError("max_seen_messages must be positive")
+        if isinstance(max_seen_messages, bool) or not isinstance(max_seen_messages, int) or max_seen_messages < 1:
+            raise ValueError("max_seen_messages must be a positive integer")
         self._key = bytes(signing_key)
         self._handlers = dict(handlers)
         self._allowed_sources = {source: set(actions) for source, actions in allowed_sources.items()}
@@ -40,8 +40,9 @@ class IronLink3:
         self._lock = threading.RLock()
 
     def sign(self, *, message_id: str, source: str, action: str, payload: dict[str, Any]) -> dict[str, Any]:
-        if not all(isinstance(x, str) and x for x in (message_id, source, action)):
-            raise ValueError("message_id, source, and action are required")
+        if (not all(isinstance(x, str) and x for x in (message_id, source, action))
+                or any(len(x.encode("utf-8")) > 256 for x in (message_id, source, action))):
+            raise ValueError("message_id, source, and action must be non-empty strings of at most 256 UTF-8 bytes")
         if action not in self._handlers or action not in self._allowed_sources.get(source, set()) or not isinstance(payload, dict):
             raise IronLinkError("source/action not authorized or payload is not an object")
         try:
@@ -65,7 +66,10 @@ class IronLink3:
                 raise IronLinkError("invalid envelope schema")
             if body["action"] not in self._handlers or body["action"] not in self._allowed_sources.get(body["source"], set()) or not isinstance(body["payload"], dict):
                 raise IronLinkError("source/action not authorized")
-            expected = hmac.new(self._key, b"JGA-IRONLINK3\x00" + _canonical(body), hashlib.sha256).hexdigest()
+            try:
+                expected = hmac.new(self._key, b"JGA-IRONLINK3\x00" + _canonical(body), hashlib.sha256).hexdigest()
+            except (TypeError, ValueError) as exc:
+                raise IronLinkError("payload is not canonical JSON data") from exc
             supplied = envelope.get("mac")
             if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected):
                 raise IronLinkError("message authentication failed")
