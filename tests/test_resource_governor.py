@@ -12,6 +12,7 @@ from unittest.mock import patch
 from bct_computer.ava_bridge import AVAResourceBridge
 from bct_computer.tier_store import BraidStore, TierIntegrityError
 from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, resource_profile, sample_system
+from bct_computer import governor
 
 
 class TestResourceGovernor(unittest.TestCase):
@@ -24,6 +25,14 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertIn("available_bytes", sample["memory"])
         self.assertIn("page_faults", sample["memory"])
         self.assertIn("busy_percent", sample["cpu"])
+
+    def test_linux_cpu_counters_do_not_double_count_guest_time(self):
+        with patch("bct_computer.governor.Path.read_text",
+                   return_value="cpu 100 0 50 800 50 0 0 0 1000 100"), \
+             patch("bct_computer.governor.os.getloadavg", return_value=(0.0, 0.0, 0.0)):
+            sample = governor._linux_cpu()
+        self.assertEqual(sample["total_ticks"], 1000)
+        self.assertEqual(sample["busy_ticks"], 150)
 
     def test_eight_gb_profile_is_conservative_and_bounded(self):
         profile = resource_profile({"memory": {"total_bytes": 8 * 1024 ** 3}})
