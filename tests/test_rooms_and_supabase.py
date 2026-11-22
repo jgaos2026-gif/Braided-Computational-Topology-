@@ -14,6 +14,10 @@ class TestRoomsState(unittest.TestCase):
             self.assertEqual(state["host"]["memory"]["available_bytes"],123)
             self.assertIn("proof",state); self.assertIn("memory",state); self.assertIn("events",state)
             self.assertFalse(state["supabase_configured"])
+            self.assertEqual(state["readiness"]["overall"], "NOT_READY")
+            self.assertEqual(state["readiness"]["domains"]["independent_sb712_witness"], "NOT_IMPLEMENTED")
+            self.assertEqual(state["proof"]["state"], "EMPTY_NO_EVIDENCE")
+            self.assertEqual(state["memory_proof"]["state"], "EMPTY_NO_EVIDENCE")
 
 class TestSupabaseSync(unittest.TestCase):
     def test_missing_credentials_fails_closed(self):
