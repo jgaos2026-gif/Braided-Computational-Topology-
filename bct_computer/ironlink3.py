@@ -67,6 +67,10 @@ class IronLink3:
             if body["action"] not in self._handlers or body["action"] not in self._allowed_sources.get(body["source"], set()) or not isinstance(body["payload"], dict):
                 raise IronLinkError("source/action not authorized")
             try:
+                # Snapshot the payload before authentication and handler dispatch so
+                # caller mutation cannot race the verification boundary.
+                payload_bytes = _canonical(body["payload"])
+                body["payload"] = json.loads(payload_bytes.decode("utf-8"))
                 expected = hmac.new(self._key, b"JGA-IRONLINK3\x00" + _canonical(body), hashlib.sha256).hexdigest()
             except (TypeError, ValueError) as exc:
                 raise IronLinkError("payload is not canonical JSON data") from exc
