@@ -27,6 +27,31 @@ class IntegrityRegressionTests(unittest.TestCase):
         self.assertEqual([(x["path"], x["status"]) for x in findings],
                          [("a.txt", "MISSING")])
 
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_scan_reports_symlinks_instead_of_ignoring_them(self):
+        self.store.enroll()
+        outside = self.root.parent / "outside.txt"
+        outside.write_text("outside", encoding="utf-8")
+        (self.root / "linked.txt").symlink_to(outside)
+        findings = {item["path"]: item["status"] for item in self.store.scan()}
+        self.assertEqual(findings["linked.txt"], "SYMLINK")
+
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_enrollment_refuses_existing_symlinks(self):
+        outside = self.root.parent / "outside.txt"
+        outside.write_text("outside", encoding="utf-8")
+        (self.root / "linked.txt").symlink_to(outside)
+        with self.assertRaises(ValueError):
+            self.store.enroll()
+
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_restore_rejects_symlinked_snapshot_generation(self):
+        snapshot = self.store.snapshot()
+        alias = self.store.snapshots / "alias"
+        alias.symlink_to(snapshot, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            self.store.restore_file(alias, "a.txt", approved=True)
+
     def test_tampered_enrollment_manifest_is_rejected(self):
         self.store.enroll()
         manifest_path = self.state / "manifest.json"
