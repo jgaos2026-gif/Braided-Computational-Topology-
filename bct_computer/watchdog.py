@@ -40,7 +40,46 @@ class AVAWatchdog:
         self.on_event = on_event
         self.max_event_log_bytes = max_event_log_bytes
         self._scans = 0
-        self.safe_mode = False
+        self.safe_mode = self._load_safe_mode()
+
+    def _load_safe_mode(self) -> bool:
+        if self.event_log is None or not self.event_log.exists():
+            return False
+        if self.event_log.is_symlink():
+            raise ValueError("Watchdog event log cannot be a symlink")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self.event_log, flags)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > self.max_event_log_bytes:
+                return True
+            chunks = []
+            remaining = self.max_event_log_bytes + 1
+            while remaining:
+                chunk = os.read(fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            raw = b"".join(chunks)
+            if len(raw) > self.max_event_log_bytes:
+                return True
+        finally:
+            os.close(fd)
+        try:
+            records = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return True
+        return any(
+            isinstance(item, dict) and (
+                item.get("safe_mode") is True
+                or item.get("health") in (
+                    "WATCHDOG_FAULT", "INTEGRITY_FAULT", "EVIDENCE_OR_NOTIFICATION_FAILURE",
+                    "EVIDENCE_UNAVAILABLE", "NOTIFICATION_FAILURE",
+                )
+            )
+            for item in records
+        )
 
     def _append_event(self, event: dict[str, Any]) -> None:
         if self.event_log is None:
