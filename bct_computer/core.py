@@ -33,6 +33,47 @@ def atomic_write(path: Path, data: bytes) -> None:
         except OSError: pass
         raise
 
+def atomic_copy(source: Path, target: Path) -> None:
+    """Stream a regular source file into an atomically replaced destination."""
+    source, target = Path(source), Path(target)
+    if source.is_symlink():
+        raise ValueError("Copy source cannot be a symlink")
+    source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = -1
+    temp = None
+    try:
+        if not stat.S_ISREG(os.fstat(source_fd).st_mode):
+            raise ValueError("Copy source must be a regular file")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp", dir=str(target.parent))
+        with os.fdopen(source_fd, "rb") as src, os.fdopen(fd, "wb") as dst:
+            source_fd = -1
+            fd = -1
+            shutil.copyfileobj(src, dst, length=1024 * 1024)
+            dst.flush()
+            os.fsync(dst.fileno())
+        os.replace(temp, target)
+        temp = None
+        if os.name == "posix":
+            directory_fd = os.open(target.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except Exception:
+        if temp is not None:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+        raise
+    finally:
+        if source_fd >= 0:
+            os.close(source_fd)
+        if fd >= 0:
+            os.close(fd)
+
+
 class HashChainLedger:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -176,6 +217,8 @@ class IntegrityStore:
 
     @staticmethod
     def _resolve_inside(base: Path, relative_path: str, *, must_exist: bool) -> Path:
+        if base.is_symlink() or not base.is_dir():
+            raise ValueError("Managed directory is missing or unsafe")
         if (not isinstance(relative_path, str) or not relative_path or "\\" in relative_path
                 or Path(relative_path).is_absolute()
                 or any(part in ("", ".", "..") for part in relative_path.split("/"))):
@@ -191,16 +234,16 @@ class IntegrityStore:
         return resolved
 
     def _assert_state_paths(self) -> None:
-        for path in (self.state, self.manifest_path, self.quarantine, self.snapshots):
+        for path in (self.root, self.state, self.manifest_path, self.quarantine, self.snapshots):
             if path.is_symlink():
                 raise ValueError("Integrity state paths cannot be symlinks")
     def _files(self):
-        if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
+        if self.root.is_symlink() or not self.root.is_dir(): raise FileNotFoundError(str(self.root))
         for p in sorted(self.root.rglob("*")):
             if not p.is_symlink() and p.is_file(): yield p
 
     def _symlinks(self):
-        if not self.root.is_dir(): raise FileNotFoundError(str(self.root))
+        if self.root.is_symlink() or not self.root.is_dir(): raise FileNotFoundError(str(self.root))
         for p in sorted(self.root.rglob("*")):
             if p.is_symlink():
                 yield p
@@ -269,7 +312,7 @@ class IntegrityStore:
         target = self.quarantine / (digest[:16] + "-" + source.name + ".evidence")
         self.quarantine.mkdir(parents=True, exist_ok=True)
         if target.is_symlink(): raise ValueError("Quarantine evidence path cannot be a symlink")
-        if not target.exists(): atomic_write(target, source.read_bytes())
+        if not target.exists(): atomic_copy(source, target)
         if sha256_file(target) != digest: raise IOError("Quarantine copy hash mismatch")
         self.ledger.append("QUARANTINE_COPY_VERIFIED", {"path": relative_path, "sha256": digest, "evidence": target.name})
         return target
@@ -342,7 +385,7 @@ class IntegrityStore:
         target = self._resolve_inside(self.root, relative_path, must_exist=False)
         if target.exists():
             self.quarantine_copy(relative_path)
-        atomic_write(target, source.read_bytes())
+        atomic_copy(source, target)
         if sha256_file(target) != expected:
             raise IOError("Restored file failed post-write verification")
         self.ledger.append("RESTORE_VERIFIED", {
