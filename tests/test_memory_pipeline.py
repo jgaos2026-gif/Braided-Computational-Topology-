@@ -14,6 +14,30 @@ class TestMemoryPipeline(unittest.TestCase):
             self.assertTrue(r["admitted"]); self.assertEqual([g["gate"] for g in r["gates"]],["certify","verify","validate"])
             self.assertTrue(all(g["passed"] for g in r["gates"])); self.assertIn("m",p.hot)
             self.assertTrue(p.ledger.verify()["valid"]); self.assertEqual(p.ledger.verify()["records"],3)
+    def test_hot_memory_is_detached_from_caller_objects(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            payload={"fact":{"value":"original"}}
+            provenance=prov()
+            p.admit(memory_id="m",payload=payload,provenance=provenance)
+            payload["fact"]["value"]="caller-mutated"
+            provenance["authority_id"]="caller-mutated"
+            self.assertEqual(p.hot["m"]["payload"]["fact"]["value"],"original")
+            self.assertEqual(p.hot["m"]["provenance"]["authority_id"],"operator")
+
+    def test_memory_id_cannot_be_rebound_to_different_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            p.admit(memory_id="stable-id",payload={"version":1},provenance=prov())
+            with self.assertRaises(AdmissionRejected):
+                p.admit(memory_id="stable-id",payload={"version":2},provenance=prov())
+
+    def test_cold_retrieval_rejects_path_traversal_digest(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=MemoryBraidPipeline(Path(d))
+            with self.assertRaises(AdmissionRejected):
+                p.retrieve_cold("m","../outside",provenance=prov())
+
     def test_missing_provenance_quarantines(self):
         with tempfile.TemporaryDirectory() as d:
             p=MemoryBraidPipeline(Path(d)); r=p.admit(memory_id="m",payload={"x":1},provenance={"source_id":"x"})
