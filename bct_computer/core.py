@@ -358,8 +358,8 @@ class IntegrityStore:
                 "history_file": history_path.name,
             })
 
-        atomic_write(self.manifest_path, data)
         try:
+            atomic_write(self.manifest_path, data)
             self.ledger.append("BASELINE_ENROLLED", {
                 "files": len(manifest["files"]),
                 "manifest_sha256": new_digest,
