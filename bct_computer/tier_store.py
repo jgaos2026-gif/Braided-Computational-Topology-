@@ -246,7 +246,7 @@ class BraidStore:
                 if len(raw) != expected_size:
                     raise TierIntegrityError("cold object size mismatch")
                 self._warm_insert(digest, compressed)
-            self.hot.put(key, value, len(raw))
+            self.hot.put(key, (digest, raw), len(raw))
             return value
 
     def delete(self, key: str) -> bool:
