@@ -105,7 +105,9 @@ def atomic_copy(source: Path, target: Path) -> None:
 class HashChainLedger:
     def __init__(self, path: Path):
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix" and stat.S_IMODE(self.path.parent.stat().st_mode) & 0o077:
+            raise PermissionError("Evidence ledger directory must be private (mode 0700)")
         self.lock_path = self.path.with_name(self.path.name + ".lock")
         if self.path.is_symlink() or self.lock_path.is_symlink():
             raise ValueError("Ledger and lock paths cannot be symlinks")
@@ -117,8 +119,11 @@ class HashChainLedger:
         flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(self.lock_path, flags, 0o600)
         try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Ledger lock must be a regular file")
+            if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077:
+                raise PermissionError("Ledger lock must be private (mode 0600)")
             if os.name == "nt":
                 import msvcrt
                 if os.fstat(fd).st_size == 0:
@@ -144,8 +149,11 @@ class HashChainLedger:
     def _open_regular(path: Path, flags: int, mode: int = 0o600) -> int:
         fd = os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
         try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Ledger path must be a regular file")
+            if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077:
+                raise PermissionError("Ledger file must be private (mode 0600)")
             return fd
         except Exception:
             os.close(fd)
@@ -273,7 +281,9 @@ class IntegrityStore:
             raise ValueError("Managed root and state directory must be separate, non-nested paths")
         if not self.root.is_dir():
             raise FileNotFoundError(str(self.root))
-        self.state.mkdir(parents=True, exist_ok=True)
+        self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix" and stat.S_IMODE(self.state.stat().st_mode) & 0o077:
+            raise PermissionError("Integrity state directory must be private (mode 0700)")
         self.manifest_path = self.state / "manifest.json"; self.quarantine = self.state / "quarantine"; self.snapshots = self.state / "snapshots"
         self.ledger = HashChainLedger(self.state / "evidence.jsonl")
 
@@ -370,7 +380,7 @@ class IntegrityStore:
         if not source.is_file(): raise ValueError("Quarantine source must be a regular file")
         digest = sha256_file(source)
         target = self.quarantine / (digest[:16] + "-" + source.name + ".evidence")
-        self.quarantine.mkdir(parents=True, exist_ok=True)
+        self.quarantine.mkdir(parents=True, exist_ok=True, mode=0o700)
         if target.is_symlink(): raise ValueError("Quarantine evidence path cannot be a symlink")
         if not target.exists(): atomic_copy(source, target)
         if sha256_file(target) != digest: raise IOError("Quarantine copy hash mismatch")
@@ -378,10 +388,10 @@ class IntegrityStore:
         return target
     def snapshot(self) -> Path:
         self._assert_state_paths()
-        self.snapshots.mkdir(parents=True, exist_ok=True)
-        m = self.build_manifest(); generation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"); dest = self.snapshots / generation; dest.mkdir(parents=True, exist_ok=False)
+        self.snapshots.mkdir(parents=True, exist_ok=True, mode=0o700)
+        m = self.build_manifest(); generation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"); dest = self.snapshots / generation; dest.mkdir(parents=True, exist_ok=False, mode=0o700)
         for rel, digest in m["files"].items():
-            src = self.root / rel; out = dest / rel; out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, out)
+            src = self.root / rel; out = dest / rel; out.parent.mkdir(parents=True, exist_ok=True, mode=0o700); shutil.copy2(src, out)
             if sha256_file(out) != digest: raise IOError("Snapshot verification failed: " + rel)
         payload = json.dumps(m, sort_keys=True, indent=2).encode("utf-8")
         atomic_write(dest / "manifest.json", payload)
