@@ -46,12 +46,13 @@ def atomic_copy(source: Path, target: Path) -> None:
             raise ValueError("Copy source must be a regular file")
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temp = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp", dir=str(target.parent))
-        with os.fdopen(source_fd, "rb") as src, os.fdopen(fd, "wb") as dst:
+        with os.fdopen(source_fd, "rb") as src:
             source_fd = -1
-            fd = -1
-            shutil.copyfileobj(src, dst, length=1024 * 1024)
-            dst.flush()
-            os.fsync(dst.fileno())
+            with os.fdopen(fd, "wb") as dst:
+                fd = -1
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
+                dst.flush()
+                os.fsync(dst.fileno())
         os.replace(temp, target)
         temp = None
         if os.name == "posix":
