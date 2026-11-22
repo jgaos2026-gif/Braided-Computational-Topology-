@@ -30,7 +30,7 @@ def _run(command: list[str], timeout: int = 20) -> tuple[list[str], str | None]:
 def collect_inventory() -> Inventory:
     errors: list[str] = []
     if shutil.which("dpkg-query"):
-        packages, error = _run(["dpkg-query", "-W", "-f=\${binary:Package}\\n"])
+        packages, error = _run(["dpkg-query", "-W", "-f=${binary:Package}\\n"])
         manager = "dpkg"
         if error:
             errors.append(error)
