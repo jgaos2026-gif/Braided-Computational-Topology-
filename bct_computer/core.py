@@ -65,10 +65,29 @@ class HashChainLedger:
         finally:
             os.close(fd)
 
+    @staticmethod
+    def _open_regular(path: Path, flags: int, mode: int = 0o600) -> int:
+        fd = os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("Ledger path must be a regular file")
+            return fd
+        except Exception:
+            os.close(fd)
+            raise
+
+    def _read_text(self):
+        if self.path.is_symlink():
+            raise ValueError("Ledger path cannot be a symlink")
+        fd = self._open_regular(self.path, os.O_RDONLY)
+        return os.fdopen(fd, "r", encoding="utf-8")
+
     def _head(self) -> str:
         previous = "0" * 64
+        if self.path.is_symlink():
+            raise ValueError("Ledger path cannot be a symlink")
         if not self.path.exists(): return previous
-        with self.path.open("r", encoding="utf-8") as f:
+        with self._read_text() as f:
             for number, line in enumerate(f, 1):
                 item = json.loads(line); supplied = item.pop("record_hash", None)
                 if item.get("previous_hash") != previous: raise ValueError("Ledger predecessor mismatch at line " + str(number))
@@ -84,9 +103,18 @@ class HashChainLedger:
             item = {"timestamp_utc": utc_now(), "event": str(event), "details": details or {}, "previous_hash": self._head()}
             canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
             item["record_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-            with self.path.open("a", encoding="utf-8", newline="\n") as f:
-                f.write(json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
-                f.flush(); os.fsync(f.fileno())
+            encoded = (json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+            fd = self._open_regular(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+            try:
+                view = memoryview(encoded)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("Ledger append made no progress")
+                    view = view[written:]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
             if created and os.name == "posix":
                 dfd = os.open(self.path.parent, os.O_RDONLY)
                 try: os.fsync(dfd)
@@ -96,7 +124,7 @@ class HashChainLedger:
     def verify(self) -> dict[str, Any]:
         with self._thread_lock, self._file_lock():
             head = self._head()
-            count = sum(1 for line in self.path.open("r", encoding="utf-8") if line.strip()) if self.path.exists() else 0
+            count = sum(1 for line in self._read_text() if line.strip()) if self.path.exists() else 0
             return {"valid": True, "records": count, "head": head}
 
     def read_records(self, limit: int = 100) -> list[dict[str, Any]]:
@@ -104,7 +132,8 @@ class HashChainLedger:
         with self._thread_lock, self._file_lock():
             self._head()
             if not self.path.exists(): return []
-            records = [json.loads(line) for line in self.path.open("r", encoding="utf-8") if line.strip()]
+            with self._read_text() as stream:
+                records = [json.loads(line) for line in stream if line.strip()]
             return records[-limit:]
 
 class IntegrityStore:
