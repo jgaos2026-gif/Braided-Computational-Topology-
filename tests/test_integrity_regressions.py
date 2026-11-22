@@ -160,6 +160,8 @@ class IntegrityRegressionTests(unittest.TestCase):
     def test_malformed_ledger_is_rejected(self):
         ledger = HashChainLedger(self.state / "evidence.jsonl")
         ledger.path.write_text("{not-json}\n", encoding="utf-8")
+        if os.name == "posix":
+            ledger.path.chmod(0o600)
         with self.assertRaises((ValueError, json.JSONDecodeError)):
             ledger.verify()
 
