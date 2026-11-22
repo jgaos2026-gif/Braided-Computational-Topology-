@@ -51,7 +51,10 @@ class IronLink3:
         with self._lock:
             if not isinstance(envelope, dict):
                 raise IronLinkError("invalid envelope")
-            body = {k: envelope.get(k) for k in ("version", "message_id", "source", "action", "payload")}
+            required = {"version", "message_id", "source", "action", "payload", "mac"}
+            if set(envelope) != required:
+                raise IronLinkError("invalid envelope fields")
+            body = {k: envelope[k] for k in ("version", "message_id", "source", "action", "payload")}
             if body["version"] != 1 or not all(isinstance(body[k], str) and body[k] for k in ("message_id", "source", "action")):
                 raise IronLinkError("invalid envelope schema")
             if body["action"] not in self._handlers or body["action"] not in self._allowed_sources.get(body["source"], set()) or not isinstance(body["payload"], dict):
@@ -62,10 +65,9 @@ class IronLink3:
                 raise IronLinkError("message authentication failed")
             if body["message_id"] in self._seen:
                 raise IronLinkError("replay detected")
+            if len(self._seen) >= self._max_seen_messages:
+                raise IronLinkError("in-process replay window is full; refusing new messages rather than evicting replay history")
             result = self._handlers[body["action"]](body["payload"])
             self._seen[body["message_id"]] = None
-            self._seen.move_to_end(body["message_id"])
-            while len(self._seen) > self._max_seen_messages:
-                self._seen.popitem(last=False)
             self._sequence += 1
             return {"accepted": True, "sequence": self._sequence, "message_id": body["message_id"], "result": result}
