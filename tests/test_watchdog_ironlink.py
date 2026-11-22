@@ -41,6 +41,37 @@ class TestIronLink3(unittest.TestCase):
         with self.assertRaises(IronLinkError):
             self.link.sign(message_id="m2", source="unknown", action="resource.assess", payload={})
 
+    def test_dispatch_rejects_unsigned_extra_envelope_fields(self):
+        msg = self.link.sign(message_id="extra", source="AVA", action="resource.assess", payload={})
+        msg["admin"] = True
+        with self.assertRaises(IronLinkError):
+            self.link.dispatch(msg)
+        self.assertEqual(self.calls, [])
+
+    def test_sign_detaches_caller_owned_payload(self):
+        payload = {"nested": {"value": 1}}
+        msg = self.link.sign(message_id="detached", source="AVA", action="resource.assess", payload=payload)
+        payload["nested"]["value"] = 2
+        self.link.dispatch(msg)
+        self.assertEqual(self.calls[-1], {"nested": {"value": 1}})
+
+    def test_replay_window_exhaustion_does_not_evict_history(self):
+        calls = []
+        link = IronLink3(
+            signing_key=b"y" * 32,
+            handlers={"resource.assess": lambda payload: calls.append(payload)},
+            allowed_sources={"AVA": {"resource.assess"}},
+            max_seen_messages=1,
+        )
+        first = link.sign(message_id="first", source="AVA", action="resource.assess", payload={})
+        second = link.sign(message_id="second", source="AVA", action="resource.assess", payload={})
+        link.dispatch(first)
+        with self.assertRaises(IronLinkError):
+            link.dispatch(second)
+        with self.assertRaises(IronLinkError):
+            link.dispatch(first)
+        self.assertEqual(len(calls), 1)
+
 
 class TestWatchdog(unittest.TestCase):
     def test_scan_records_and_runs_pressure_assessment(self):
