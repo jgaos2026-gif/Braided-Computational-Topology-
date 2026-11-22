@@ -51,6 +51,28 @@ class IntegrityRegressionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.restore_file(snapshot, "a.txt", approved=True)
 
+
+    def test_tampered_snapshot_manifest_is_rejected_before_target_write(self):
+        snapshot = self.store.snapshot()
+        (self.root / "a.txt").write_text("keep-this-target", encoding="utf-8")
+        manifest_path = snapshot / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["a.txt"] = __import__("hashlib").sha256(b"attacker-content").hexdigest()
+        manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2), encoding="utf-8")
+        (snapshot / "a.txt").write_text("attacker-content", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.store.restore_file(snapshot, "a.txt", approved=True)
+        self.assertEqual((self.root / "a.txt").read_text(encoding="utf-8"), "keep-this-target")
+
+    def test_snapshot_from_another_store_is_rejected(self):
+        snapshot = self.store.snapshot()
+        other_root = self.root.parent / "other-managed"
+        other_state = self.root.parent / "other-state"
+        other_root.mkdir()
+        other = IntegrityStore(other_root, other_state)
+        with self.assertRaises(ValueError):
+            other.restore_file(snapshot, "a.txt", approved=True)
+
     def test_restore_path_traversal_is_rejected(self):
         snapshot = self.store.snapshot()
         with self.assertRaises(ValueError):
