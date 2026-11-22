@@ -105,9 +105,20 @@ class AVAWatchdog:
             result["health"] = "SAFE_MODE"
             result["action"] = "SAFE_MODE_REMAINS_LATCHED; REQUIRE_AUTHORIZED_OPERATOR_CLEARANCE"
 
+        if self.event_log is None:
+            result["evidence_persisted"] = False
+            result["evidence_status"] = "NO_DURABLE_EVENT_LOG"
+            if result.get("health") in ("OK", "PRESSURE"):
+                self.safe_mode = True
+                result.update({
+                    "health": "EVIDENCE_UNAVAILABLE",
+                    "safe_mode": True,
+                    "action": "DO_NOT_REPORT_READY_WITHOUT_DURABLE_EVIDENCE",
+                })
         try:
             self._record(result)
-            result["evidence_persisted"] = self.event_log is not None
+            if self.event_log is not None:
+                result["evidence_persisted"] = True
         except Exception as exc:
             self.safe_mode = True
             result.update({
