@@ -189,7 +189,7 @@ The following code increments are present on this review branch. They are implem
 
 | Area | Branch change | Remaining boundary |
 |---|---|---|
-| Baseline integrity | Enrollment manifest digest is anchored in the local evidence ledger; scans reject a modified or unanchored manifest | The ledger is local and can be rewritten by an attacker with control of the state directory |
+| Baseline integrity | Enrollment manifest digest is anchored in the local evidence ledger; scans reject a modified or unanchored manifest; replacement requires explicit operator approval and a reason, preserves the prior manifest, and rolls back if the new baseline evidence commit fails | The ledger is local and can be rewritten by an attacker with control of the state directory |
 | Snapshot restore | Snapshot manifest digest must match a recorded snapshot event; foreign/unanchored snapshots and symlinked generation paths are rejected | Legacy snapshots without an anchor are rejected; migration tooling is not implemented |
 | Filesystem operations | Private POSIX evidence directories/files, regular-file/no-follow ledger and hash reads, symlink checks, streaming atomic quarantine/restore copies, rollback after failed restore evidence commit, symlink findings in managed roots | Windows reparse-point and race-resistant handle-relative traversal still require native Windows validation |
 | Watchdog | Unexpected monitor exceptions, missing durable event log, log write failures, and notification failures enter safe mode; safe-mode latch is reconstructed from the event log on restart | Event log is local JSONL, not independently signed; deleting or rewriting it can defeat restart persistence |
