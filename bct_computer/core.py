@@ -328,7 +328,19 @@ class IntegrityStore:
         if unsafe:
             raise ValueError("Managed root contains symlinks: " + ", ".join(unsafe[:10]))
         return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
+    @contextmanager
+    def _operation_lock(self):
+        # Serialize baseline replacement and restore transactions across threads
+        # and processes without reusing the evidence-ledger lock.
+        lock = HashChainLedger(self.state / ".integrity-operation")
+        with lock._file_lock():
+            yield
+
     def enroll(self, *, approved: bool = False, reason: str | None = None):
+        with self._operation_lock():
+            return self._enroll_locked(approved=approved, reason=reason)
+
+    def _enroll_locked(self, *, approved: bool = False, reason: str | None = None):
         self._assert_state_paths()
         existing_baseline = self.manifest_path.exists() or self.ledger.find_last_event("BASELINE_ENROLLED") is not None
         if existing_baseline and (approved is not True or not isinstance(reason, str) or not reason.strip()):
@@ -488,6 +500,10 @@ class IntegrityStore:
         return manifest
 
     def restore_file(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
+        with self._operation_lock():
+            return self._restore_file_locked(snapshot_dir, relative_path, approved=approved)
+
+    def _restore_file_locked(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
         self._assert_state_paths()
         if not approved:
             raise PermissionError("Restore requires explicit operator approval")
