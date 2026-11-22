@@ -306,9 +306,12 @@ class IntegrityStore:
         return resolved
 
     def _assert_state_paths(self) -> None:
-        for path in (self.root, self.state, self.manifest_path, self.quarantine, self.snapshots):
+        for path in (self.root, self.state, self.manifest_path, self.quarantine, self.snapshots,
+                     self.state / "baseline-history"):
             if path.is_symlink():
                 raise ValueError("Integrity state paths cannot be symlinks")
+            if os.name == "posix" and path.is_dir() and stat.S_IMODE(path.stat().st_mode) & 0o077:
+                raise PermissionError("Integrity state directories must be private (mode 0700)")
     def _files(self):
         if self.root.is_symlink() or not self.root.is_dir(): raise FileNotFoundError(str(self.root))
         for p in sorted(self.root.rglob("*")):
@@ -325,10 +328,61 @@ class IntegrityStore:
         if unsafe:
             raise ValueError("Managed root contains symlinks: " + ", ".join(unsafe[:10]))
         return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
-    def enroll(self):
+    def enroll(self, *, approved: bool = False, reason: str | None = None):
         self._assert_state_paths()
-        m = self.build_manifest(); data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(self.manifest_path, data)
-        self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
+        existing_baseline = self.manifest_path.exists() or self.ledger.find_last_event("BASELINE_ENROLLED") is not None
+        if existing_baseline and (approved is not True or not isinstance(reason, str) or not reason.strip()):
+            raise PermissionError("Replacing an enrolled baseline requires explicit approval and a non-empty reason")
+        if not existing_baseline and (approved or reason is not None):
+            raise ValueError("replacement approval/reason is only valid when a baseline already exists")
+
+        previous_bytes = read_regular_bytes(self.manifest_path) if existing_baseline else None
+        if existing_baseline:
+            # Refuse to replace a baseline that no longer matches its evidence anchor.
+            self._load_anchored_manifest()
+        manifest = self.build_manifest()
+        data = json.dumps(manifest, sort_keys=True, indent=2).encode("utf-8")
+        new_digest = hashlib.sha256(data).hexdigest()
+        history_path = None
+        if existing_baseline:
+            history_dir = self.state / "baseline-history"
+            history_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            generation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            history_path = history_dir / (generation + ".json")
+            atomic_write(history_path, previous_bytes)
+            old_digest = hashlib.sha256(previous_bytes).hexdigest()
+            self.ledger.append("BASELINE_REPLACEMENT_PREPARED", {
+                "old_manifest_sha256": old_digest,
+                "new_manifest_sha256": new_digest,
+                "reason": reason.strip()[:512],
+                "history_file": history_path.name,
+            })
+
+        atomic_write(self.manifest_path, data)
+        try:
+            self.ledger.append("BASELINE_ENROLLED", {
+                "files": len(manifest["files"]),
+                "manifest_sha256": new_digest,
+                "replacement": bool(existing_baseline),
+                "reason": reason.strip()[:512] if existing_baseline else None,
+            })
+        except Exception:
+            if existing_baseline and previous_bytes is not None:
+                atomic_write(self.manifest_path, previous_bytes)
+                try:
+                    self.ledger.append("BASELINE_REPLACEMENT_ROLLED_BACK", {
+                        "restored_manifest_sha256": hashlib.sha256(previous_bytes).hexdigest(),
+                        "failed_manifest_sha256": new_digest,
+                    })
+                except Exception:
+                    pass
+            else:
+                try:
+                    self.manifest_path.unlink()
+                except OSError:
+                    pass
+            raise
+        return manifest
     def _load_anchored_manifest(self) -> dict[str, Any]:
         self._assert_state_paths()
         if self.manifest_path.is_symlink() or not self.manifest_path.is_file():
