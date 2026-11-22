@@ -417,6 +417,7 @@ class IntegrityStore:
             raise ValueError("Restore target must be a regular file when it exists")
         target_existed = target.exists()
         backup_path = self.quarantine_copy(relative_path) if target_existed else None
+        backup_digest = sha256_file(backup_path) if backup_path is not None else None
         self.ledger.append("RESTORE_PREPARED", {
             "path": relative_path, "sha256": expected, "snapshot": snap.name,
             "target_existed": target_existed,
@@ -433,7 +434,11 @@ class IntegrityStore:
             # prior target from its already-verified quarantine copy.
             try:
                 if backup_path is not None and backup_path.is_file():
+                    if sha256_file(backup_path) != backup_digest:
+                        raise IOError("Quarantine rollback source failed hash verification")
                     atomic_copy(backup_path, target)
+                    if sha256_file(target) != backup_digest:
+                        raise IOError("Quarantine rollback target failed hash verification")
                 elif not target_existed and target.exists():
                     target.unlink()
             finally:
