@@ -157,9 +157,8 @@ class AVAWatchdog:
                     "action": "DO_NOT_REPORT_READY_WITHOUT_DURABLE_EVIDENCE",
                 })
         try:
-            self._record(result)
-            if self.event_log is not None:
-                result["evidence_persisted"] = True
+            self._append_event(result)
+            result["evidence_persisted"] = self.event_log is not None
         except Exception as exc:
             self.safe_mode = True
             result.update({
@@ -170,19 +169,33 @@ class AVAWatchdog:
                 "record_error": str(exc),
                 "action": "DO_NOT_REPORT_HEALTHY; PRESERVE_EXISTING_EVIDENCE; REQUIRE_OPERATOR_REVIEW",
             })
-            # If the primary event was persisted and only the notification callback
-            # failed, preserve that failure in the durable log as a second event.
-            if self.event_log is not None:
-                try:
-                    self._append_event({
-                        "component": "AVAWatchdog",
-                        "scan": self._scans,
-                        "timestamp_ns": time.time_ns(),
-                        "health": "NOTIFICATION_FAILURE",
-                        "error_type": type(exc).__name__,
-                    })
-                except Exception:
-                    pass
+            return result
+
+        if self.on_event:
+            try:
+                self.on_event(result)
+            except Exception as exc:
+                self.safe_mode = True
+                result.update({
+                    "health": "EVIDENCE_OR_NOTIFICATION_FAILURE",
+                    "safe_mode": True,
+                    "evidence_persisted": self.event_log is not None,
+                    "record_error_type": type(exc).__name__,
+                    "record_error": str(exc),
+                    "action": "DURABLE_EVENT_RECORDED; NOTIFICATION_FAILED; REQUIRE_OPERATOR_REVIEW",
+                })
+                if self.event_log is not None:
+                    try:
+                        self._append_event({
+                            "component": "AVAWatchdog",
+                            "scan": self._scans,
+                            "timestamp_ns": time.time_ns(),
+                            "health": "NOTIFICATION_FAILURE",
+                            "safe_mode": True,
+                            "error_type": type(exc).__name__,
+                        })
+                    except Exception:
+                        pass
         return result
 
     def run(self, *, scans: int = 0) -> None:
