@@ -53,16 +53,24 @@ class TestSupabaseMemory(unittest.TestCase):
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
         client.recall_page=lambda after_seq,limit:{"chain":{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]},"rows":[row] if after_seq==0 else []}
         with tempfile.TemporaryDirectory() as d:
-            path=Path(d)/"witness.jsonl"; client.sync_verified_page(path)
+            path=Path(d)/"witness.json"; client.sync_verified_page(path)
             records=path.read_text().splitlines(); record=json.loads(records[0]); record["details"]["head"]="tampered"
             path.write_text(json.dumps(record)+"\n")
             with self.assertRaises(ValueError): client.sync_verified_page(path)
     def test_page_sync_requires_remote_chain_and_advances_witness(self):
         row=make_row(); client=SupabaseAVAMemory(url="https://example.supabase.co",key="server-key")
         client.verify_remote_chain=lambda:{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]}
-        client.recall_page=lambda after_seq,limit: [row] if after_seq==0 else []
+        # Current recall_page contract returns a verified snapshot object, not a bare list.
+        client.recall_page=lambda after_seq,limit: {
+            "chain":{"ok":True,"certified":False,"entries":1,"head":row["entry_hash"]},
+            "rows":[row] if after_seq==0 else []
+        }
         with tempfile.TemporaryDirectory() as d:
-            path=Path(d)/"witness.jsonl"; result=client.sync_verified_page(path)
-            self.assertEqual(result["state"],"PAGE_VERIFIED"); self.assertFalse(result["has_more"]); self.assertTrue(result["first_sync"])
-            witness=HashChainLedger(path).read_records(1)[-1]["details"]; self.assertEqual(witness["head"],row["entry_hash"])
+            path=Path(d)/"witness.json"; result=client.sync_verified_page(path)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["state"],"PAGE_VERIFIED_COLD_ARCHIVED")
+            self.assertFalse(result["has_more"]); self.assertTrue(result["first_sync"])
+            witness=HashChainLedger(path).read_records(1)[-1]["details"]
+            self.assertEqual(witness["head"],row["entry_hash"])
+
 if __name__=="__main__":unittest.main()
