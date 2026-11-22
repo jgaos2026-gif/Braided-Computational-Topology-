@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +26,26 @@ class IntegrityRegressionTests(unittest.TestCase):
         findings = self.store.scan()
         self.assertEqual([(x["path"], x["status"]) for x in findings],
                          [("a.txt", "MISSING")])
+
+    def test_tampered_enrollment_manifest_is_rejected(self):
+        self.store.enroll()
+        manifest_path = self.state / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["a.txt"] = "0" * 64
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.store.scan()
+
+    def test_symlinked_ledger_path_is_rejected_after_initialization(self):
+        if os.name != "posix":
+            self.skipTest("symlink behavior is platform-specific")
+        self.store.ledger.path.unlink(missing_ok=True)
+        outside = self.root.parent / "outside-ledger.jsonl"
+        outside.write_text("", encoding="utf-8")
+        self.store.ledger.path.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            self.store.ledger.append("SHOULD_NOT_WRITE")
+        self.assertEqual(outside.read_text(encoding="utf-8"), "")
 
     def test_unexpected_file_is_reported(self):
         self.store.enroll()
