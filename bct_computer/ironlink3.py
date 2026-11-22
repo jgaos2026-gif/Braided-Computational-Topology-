@@ -44,8 +44,14 @@ class IronLink3:
             raise ValueError("message_id, source, and action are required")
         if action not in self._handlers or action not in self._allowed_sources.get(source, set()) or not isinstance(payload, dict):
             raise IronLinkError("source/action not authorized or payload is not an object")
-        body = {"version": 1, "message_id": message_id, "source": source, "action": action, "payload": payload}
-        return {**body, "mac": hmac.new(self._key, b"JGA-IRONLINK3\x00" + _canonical(body), hashlib.sha256).hexdigest()}
+        try:
+            # Detach caller-owned nested objects and reject non-JSON payloads before signing.
+            safe_payload = json.loads(_canonical(payload).decode("utf-8"))
+            body = {"version": 1, "message_id": message_id, "source": source, "action": action, "payload": safe_payload}
+            mac = hmac.new(self._key, b"JGA-IRONLINK3\x00" + _canonical(body), hashlib.sha256).hexdigest()
+        except (TypeError, ValueError) as exc:
+            raise ValueError("payload must be finite, canonical JSON data") from exc
+        return {**body, "mac": mac}
 
     def dispatch(self, envelope: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
