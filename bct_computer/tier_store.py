@@ -265,6 +265,7 @@ class BraidStore:
             for key, digest, expected_size in rows:
                 path = self._blob_path(digest)
                 try:
+                    self._require_regular_blob(path)
                     raw, _ = self._decode(path.read_bytes(), digest)
                 except OSError as exc:
                     raise TierIntegrityError(f"missing cold object for key {key!r}") from exc
