@@ -79,6 +79,9 @@ def main():
         q = sub.add_parser(name)
         q.add_argument("--root", required=True, type=Path)
         q.add_argument("--state", required=True, type=Path)
+        if name == "enroll":
+            q.add_argument("--replace", action="store_true", help="replace an existing baseline; requires --reason")
+            q.add_argument("--reason", default=None, help="operator reason for baseline replacement")
 
     gov = sub.add_parser("governor", help="Cross-platform read-only resource governor")
     gov.add_argument("action", choices=("sample", "recommend", "profile", "watch"))
@@ -134,7 +137,7 @@ def main():
 
     store = IntegrityStore(a.root, a.state)
     if a.cmd == "enroll":
-        _emit({"files": len(store.enroll()["files"])})
+        _emit({"files": len(store.enroll(approved=a.replace, reason=a.reason)["files"])})
         return 0
     findings = store.scan()
     _emit(findings)
