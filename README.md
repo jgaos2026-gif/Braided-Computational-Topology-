@@ -122,7 +122,9 @@ Ready Guard is the repository-wide readiness, integrity, fault-response, and rec
 
 See [Ready Guard System Integration](docs/READY_GUARD_SYSTEM_INTEGRATION.md) for the lifecycle, component responsibilities, current implementation boundaries, adversarial test matrix, and staged release gates.
 
-**Current status:** integration in progress. The current branch adds local evidence anchoring for snapshot manifests and regression tests for tampered/foreign snapshots. The full suite has not yet been run in this editing session, and the complete governed containment, independent SB712 witness, and Phoenix recovery workflow are not implemented.
+**Current status:** integration in progress. The current branch adds anchored enrollment/snapshot manifests, no-follow ledger access, symlink/path checks, streaming atomic restore/quarantine copies, fail-closed Watchdog evidence handling with a persistent safe-mode latch, replay-window saturation protection, verified immutable HOT cache entries, COLD identity validation, serialized memory admission, telemetry input validation, verified-before-sync Supabase evidence export, a wired Watchdog CLI, and conservative readiness reporting in the three-room console.
+
+Regression tests have been added for these changes, but **the full suite has not yet been executed successfully on the current branch**. The last available Actions runs were failures on an earlier branch commit; their logs were unavailable through the connected GitHub interface. Governed SB688 containment, independent SB712 witnesses, complete Phoenix recovery, upload-healing integration, and authenticated remote operator controls remain incomplete.
 
 ## BCT Computer three-room runtime (reference increment)
 
