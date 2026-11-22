@@ -9,11 +9,38 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with Path(path).open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    path = Path(path)
+    if path.is_symlink():
+        raise ValueError("Hash source cannot be a symlink")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Hash source must be a regular file")
+        digest = hashlib.sha256()
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def read_regular_bytes(path: Path) -> bytes:
+    path = Path(path)
+    if path.is_symlink():
+        raise ValueError("Read source cannot be a symlink")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Read source must be a regular file")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            return stream.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 def atomic_write(path: Path, data: bytes) -> None:
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
@@ -296,7 +323,7 @@ class IntegrityStore:
         self._assert_state_paths()
         if self.manifest_path.is_symlink() or not self.manifest_path.is_file():
             raise FileNotFoundError("A regular enrolled manifest is required; run enroll()")
-        manifest_bytes = self.manifest_path.read_bytes()
+        manifest_bytes = read_regular_bytes(self.manifest_path)
         manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
         baseline = self.ledger.find_last_event("BASELINE_ENROLLED")
         if baseline is None:
@@ -382,8 +409,18 @@ class IntegrityStore:
         if not anchored:
             raise ValueError("Snapshot manifest is not anchored to a verified local evidence record")
         manifest = json.loads(manifest_bytes.decode("utf-8"))
-        if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
-            raise ValueError("Snapshot manifest schema is invalid")
+        if (not isinstance(manifest, dict) or manifest.get("schema") != 1
+                or manifest.get("root_label") != self.root.name
+                or not isinstance(manifest.get("files"), dict)):
+            raise ValueError("Snapshot manifest schema or root identity is invalid")
+        for relative, file_digest in manifest["files"].items():
+            if (not isinstance(relative, str) or not relative or "\\" in relative
+                    or Path(relative).is_absolute()
+                    or any(part in ("", ".", "..") for part in relative.split("/"))):
+                raise ValueError("Snapshot manifest contains an unsafe relative path")
+            if (not isinstance(file_digest, str) or len(file_digest) != 64
+                    or any(char not in "0123456789abcdef" for char in file_digest)):
+                raise ValueError("Snapshot manifest contains an invalid SHA-256 digest")
         return manifest
 
     def restore_file(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
@@ -403,7 +440,7 @@ class IntegrityStore:
         manifest_path = snap / "manifest.json"
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise ValueError("Snapshot manifest must be a regular file")
-        manifest = self._verify_snapshot_anchor(snap, manifest_path.read_bytes())
+        manifest = self._verify_snapshot_anchor(snap, read_regular_bytes(manifest_path))
         if not isinstance(relative_path, str) or not relative_path or Path(relative_path).is_absolute():
             raise ValueError("Recovery path must be a non-empty relative path")
         expected = manifest["files"].get(relative_path)
