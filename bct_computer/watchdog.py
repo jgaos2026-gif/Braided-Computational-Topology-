@@ -47,13 +47,17 @@ class AVAWatchdog:
             return False
         if self.event_log.is_symlink() or self.event_log.parent.is_symlink():
             raise ValueError("Watchdog event log path cannot contain a symlink")
+        if os.name == "posix" and self.event_log.parent.exists():
+            if stat.S_IMODE(self.event_log.parent.stat().st_mode) & 0o077:
+                return True
         if not self.event_log.exists():
             return False
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(self.event_log, flags)
         try:
             info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_size > self.max_event_log_bytes:
+            if (not stat.S_ISREG(info.st_mode) or info.st_size > self.max_event_log_bytes
+                    or (os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077)):
                 return True
             chunks = []
             remaining = self.max_event_log_bytes + 1
@@ -86,13 +90,19 @@ class AVAWatchdog:
     def _append_event(self, event: dict[str, Any]) -> None:
         if self.event_log is None:
             return
+        if self.event_log.is_symlink() or self.event_log.parent.is_symlink():
+            raise ValueError("Watchdog event log path cannot contain a symlink")
         self.event_log.parent.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix" and stat.S_IMODE(self.event_log.parent.stat().st_mode) & 0o077:
+            raise PermissionError("Watchdog event directory must be private")
         flags = os.O_CREAT | os.O_APPEND | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(self.event_log, flags, 0o600)
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Watchdog event log must be a regular file")
+            if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o077:
+                raise PermissionError("Watchdog event log must be private (mode 0600)")
             encoded = (json.dumps(event, sort_keys=True, separators=(",", ":"), default=str) + "\n").encode("utf-8")
             if info.st_size + len(encoded) > self.max_event_log_bytes:
                 raise OSError("Watchdog event log reached its safety limit; evidence was not rotated or deleted")
