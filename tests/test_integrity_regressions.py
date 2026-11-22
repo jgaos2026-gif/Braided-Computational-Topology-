@@ -53,6 +53,41 @@ class IntegrityRegressionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.restore_file(alias, "a.txt", approved=True)
 
+    def test_baseline_replacement_requires_approval_and_preserves_history(self):
+        original = self.store.enroll()
+        original_bytes = (self.state / "manifest.json").read_bytes()
+        (self.root / "a.txt").write_text("approved-new-version", encoding="utf-8")
+        with self.assertRaises(PermissionError):
+            self.store.enroll()
+        with self.assertRaises(PermissionError):
+            self.store.enroll(approved=True)
+        replacement = self.store.enroll(approved=True, reason="approved maintenance baseline")
+        self.assertNotEqual(original["files"]["a.txt"], replacement["files"]["a.txt"])
+        history = list((self.state / "baseline-history").glob("*.json"))
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0].read_bytes(), original_bytes)
+        self.assertEqual(self.store.scan()[0]["status"], "OK")
+
+    def test_failed_baseline_replacement_restores_previous_manifest(self):
+        self.store.enroll()
+        original_bytes = (self.state / "manifest.json").read_bytes()
+        (self.root / "a.txt").write_text("unapproved-change", encoding="utf-8")
+        append = self.store.ledger.append
+
+        def fail_replacement_commit(event, details=None):
+            if event == "BASELINE_ENROLLED" and details and details.get("replacement"):
+                raise OSError("simulated baseline commit failure")
+            return append(event, details)
+
+        with patch.object(self.store.ledger, "append", side_effect=fail_replacement_commit):
+            with self.assertRaises(OSError):
+                self.store.enroll(approved=True, reason="test rollback")
+        self.assertEqual((self.state / "manifest.json").read_bytes(), original_bytes)
+        self.assertEqual(self.store.scan()[0]["status"], "CHANGED")
+        events = [row["event"] for row in self.store.ledger.read_all_records()]
+        self.assertIn("BASELINE_REPLACEMENT_PREPARED", events)
+        self.assertIn("BASELINE_REPLACEMENT_ROLLED_BACK", events)
+
     def test_tampered_enrollment_manifest_is_rejected(self):
         self.store.enroll()
         manifest_path = self.state / "manifest.json"
