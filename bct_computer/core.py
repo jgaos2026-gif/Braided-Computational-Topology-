@@ -178,9 +178,11 @@ class IntegrityStore:
     def build_manifest(self):
         return {"schema": 1, "created_at": utc_now(), "root_label": self.root.name, "files": {p.relative_to(self.root).as_posix(): sha256_file(p) for p in self._files()}}
     def enroll(self):
+        self._assert_state_paths()
         m = self.build_manifest(); data = json.dumps(m, sort_keys=True, indent=2).encode("utf-8"); atomic_write(self.manifest_path, data)
         self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
     def _load_anchored_manifest(self) -> dict[str, Any]:
+        self._assert_state_paths()
         if self.manifest_path.is_symlink() or not self.manifest_path.is_file():
             raise FileNotFoundError("A regular enrolled manifest is required; run enroll()")
         manifest_bytes = self.manifest_path.read_bytes()
@@ -275,6 +277,7 @@ class IntegrityStore:
         return manifest
 
     def restore_file(self, snapshot_dir: Path, relative_path: str, *, approved: bool = False):
+        self._assert_state_paths()
         if not approved:
             raise PermissionError("Restore requires explicit operator approval")
         raw_snapshot = Path(snapshot_dir)
