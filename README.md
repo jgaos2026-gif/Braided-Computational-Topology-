@@ -122,9 +122,11 @@ Ready Guard is the repository-wide readiness, integrity, fault-response, and rec
 
 See [Ready Guard System Integration](docs/READY_GUARD_SYSTEM_INTEGRATION.md) for the lifecycle, component responsibilities, current implementation boundaries, adversarial test matrix, and staged release gates.
 
+Baseline replacement is not silent: the first enrollment uses `enroll`; replacing an existing baseline requires `enroll --replace --reason "why this change is approved"`. The previous manifest is retained in `baseline-history`, and a failed evidence commit rolls the manifest back.
+
 **Current status:** integration in progress. The current branch adds anchored enrollment/snapshot manifests, no-follow ledger access, symlink/path checks, streaming atomic restore/quarantine copies, fail-closed Watchdog evidence handling with a persistent safe-mode latch, replay-window saturation protection, verified immutable HOT cache entries, COLD identity validation, serialized memory admission, telemetry input validation, verified-before-sync Supabase evidence export, a wired Watchdog CLI, and conservative readiness reporting in the three-room console.
 
-Regression tests have been added for these changes, but **the full suite has not yet been executed successfully on the current branch**. The last available Actions runs were failures on an earlier branch commit; their logs were unavailable through the connected GitHub interface. Governed SB688 containment, independent SB712 witnesses, complete Phoenix recovery, upload-healing integration, and authenticated remote operator controls remain incomplete.
+Regression tests have been added for these changes. **The current-head GitHub Actions runs are failing across the Windows/Linux matrices.** The connected GitHub interface reports failed jobs but does not provide their raw logs or step summaries, so the exact CI failure remains unresolved and no passing test claim is made. Governed SB688 containment, independent SB712 witnesses, complete Phoenix recovery, upload-healing integration, and authenticated remote operator controls remain incomplete.
 
 ## BCT Computer three-room runtime (reference increment)
 
