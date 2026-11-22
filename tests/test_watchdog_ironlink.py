@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -95,6 +96,8 @@ class TestWatchdog(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "events.jsonl"
             log.write_text(json.dumps({"health": "WATCHDOG_FAULT", "safe_mode": True}) + "\n", encoding="utf-8")
+            if os.name == "posix":
+                log.chmod(0o600)
             watchdog = AVAWatchdog(Bridge(), event_log=log)
             self.assertTrue(watchdog.safe_mode)
             result = watchdog.scan_once()
@@ -109,6 +112,8 @@ class TestWatchdog(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "events.jsonl"
             log.write_text("{not-json}\n", encoding="utf-8")
+            if os.name == "posix":
+                log.chmod(0o600)
             watchdog = AVAWatchdog(Bridge(), event_log=log)
             self.assertTrue(watchdog.safe_mode)
 
