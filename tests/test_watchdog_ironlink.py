@@ -1,4 +1,7 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from bct_computer.ironlink3 import IronLink3, IronLinkError
 from bct_computer.watchdog import AVAWatchdog
 
@@ -51,20 +54,61 @@ class TestWatchdog(unittest.TestCase):
         self.assertEqual(result["health"], "OK")
         self.assertEqual(len(events), 1)
 
-    def test_storage_integrity_fault_enters_safe_mode(self):
+    def test_unexpected_monitor_fault_enters_sticky_safe_mode(self):
         class Store:
             def verify(self):
-                raise RuntimeError("not called until scheduled")
+                raise RuntimeError("unexpected storage fault")
         class Bridge:
             state_store = Store()
             def pressure_response(self):
                 return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
         events = []
         watchdog = AVAWatchdog(Bridge(), verify_every=1, on_event=events.append)
-        # Watchdog catches known integrity/storage errors only; unexpected faults propagate.
-        with self.assertRaises(RuntimeError):
-            watchdog.scan_once()
-        self.assertFalse(watchdog.safe_mode)
+        result = watchdog.scan_once()
+        self.assertEqual(result["health"], "WATCHDOG_FAULT")
+        self.assertTrue(watchdog.safe_mode)
+        self.assertTrue(events[0]["safe_mode"])
+        # A later clean observation cannot silently clear a latched safe mode.
+        class CleanBridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        watchdog.bridge = CleanBridge()
+        self.assertEqual(watchdog.scan_once()["health"], "SAFE_MODE")
+        self.assertTrue(watchdog.safe_mode)
+
+    def test_event_log_failure_cannot_be_reported_healthy(self):
+        class Bridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.jsonl"
+            watchdog = AVAWatchdog(Bridge(), event_log=log, max_event_log_bytes=1024)
+            first = watchdog.scan_once()
+            self.assertTrue(first["evidence_persisted"])
+            # Fill the configured evidence budget without deleting/rotating old records.
+            log.write_text("x" * 1024, encoding="utf-8")
+            second = watchdog.scan_once()
+            self.assertEqual(second["health"], "EVIDENCE_OR_NOTIFICATION_FAILURE")
+            self.assertTrue(second["safe_mode"])
+            self.assertFalse(second["evidence_persisted"])
+
+    def test_notification_callback_failure_enters_safe_mode(self):
+        class Bridge:
+            state_store = None
+            def pressure_response(self):
+                return {"recommendations": [{"level": "normal", "code": "WITHIN_POLICY"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.jsonl"
+            def broken_callback(_event):
+                raise RuntimeError("notification unavailable")
+            watchdog = AVAWatchdog(Bridge(), event_log=log, on_event=broken_callback)
+            result = watchdog.scan_once()
+            self.assertEqual(result["health"], "EVIDENCE_OR_NOTIFICATION_FAILURE")
+            self.assertTrue(result["safe_mode"])
+            records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(records[-1]["health"], "NOTIFICATION_FAILURE")
 
 
 if __name__ == "__main__":
