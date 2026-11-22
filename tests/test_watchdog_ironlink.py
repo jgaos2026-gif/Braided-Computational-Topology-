@@ -175,6 +175,7 @@ class TestWatchdog(unittest.TestCase):
             result = watchdog.scan_once()
             self.assertEqual(result["health"], "EVIDENCE_OR_NOTIFICATION_FAILURE")
             self.assertTrue(result["safe_mode"])
+            self.assertTrue(result["evidence_persisted"])
             records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(records[-1]["health"], "NOTIFICATION_FAILURE")
 
