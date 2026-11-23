@@ -21,7 +21,7 @@ if (-not (Test-Path -LiteralPath $venv)) {
     & py -3 -m venv $venv
     if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' }
 }
-$python=Join-Path $venv 'Scripts\\python.exe'
+$python=Join-Path $venv 'Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     throw "The existing or newly created virtual environment is incomplete: $python. No package files were staged."
 }
