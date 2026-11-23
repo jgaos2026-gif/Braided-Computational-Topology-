@@ -22,7 +22,11 @@ This notice is informational. It does not imply that any particular search resul
 - `bct_computer/`: local reference runtime for resource status, hash manifests, append-only evidence, quarantine copies, and verified restoration in explicitly enrolled directories.
 - `bct_computer/tier_store.py`: explicit AVA-owned HOT/WARM/COLD storage with bounded RAM and SSD caches plus content-addressed COLD objects. It is not a transparent system-wide memory manager and does not encrypt stored values.
 - `docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md`: proposed next-generation architecture, authority boundaries, Resource Governor, transactional Braid Scheduler, recovery, witness, room, and release specifications.
-- `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
+- `docs/JGA_NAVY_SEED_PLATFORM_SPEC.md`: unified OASIS/BCT Navy Seed architecture, USB deployment lifecycle, mission branches, offline operation, AI integrity/immune controls, and proof gates.
+- `docs/AI_INTEGRITY_IMMUNE_SPEC.md`: AI source provenance, hallucination controls, drift monitoring, memory protection, and measured acceptance criteria.
+- `docs/JGA_REPOSITORY_INTEGRATION_MAP.md`: roles and integration gates for the existing JGA repositories.
+- `docs/POWERSHELL_REBUILD_AND_DEFECT_REGISTER.md`: replacement-computer PowerShell history, known defects, and safe next-session procedure.
+- `windows/Install-BCTComputer.ps1`: user-level developer bootstrap with an existing-package overwrite refusal.
 - `tests/`: deterministic unit tests for the reference runtime.
 
 ## Product boundary
@@ -33,8 +37,6 @@ The reference runtime observes state, hashes only explicitly enrolled folders, r
 
 ## Memory braid
 
-| Tier | Backing | Role |
-|---|---|---|
 AVA selects what memory to retrieve, retain, stage, and return to COLD. Candidates are stitched into the braid, placed in WARM verification pockets, staged on SSD, and passed through the Möbius certify/verify/validate gates before HOT RAM admission. Any failed gate is quarantined. COLD retrieval re-enters the same pipeline. VAULT is a separate sealed evidence-anchor tier.
 
 | Tier | Backing | Role |
@@ -80,7 +82,7 @@ The bootstrap creates an isolated environment, runs tests, and creates starter d
 
 This is an engineering reference implementation, not a certified security product. The tests cover only the behavior represented in the test suite. No claim of “no freezes,” “no hackers,” or zero data loss is made. Those outcomes require threat modeling, Windows integration, adversarial testing, independent review, and measured baseline comparisons.
 
-See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the integrated architecture. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
+See [docs/JGA_NAVY_SEED_PLATFORM_SPEC.md](docs/JGA_NAVY_SEED_PLATFORM_SPEC.md) for the unified USB-deployed OASIS/BCT platform and Navy mission branches. See [docs/AI_INTEGRITY_IMMUNE_SPEC.md](docs/AI_INTEGRITY_IMMUNE_SPEC.md) for AI drift, provenance, hallucination controls, and acceptance metrics. See [docs/JGA_REPOSITORY_INTEGRATION_MAP.md](docs/JGA_REPOSITORY_INTEGRATION_MAP.md) for repository responsibilities and integration gates, and [docs/POWERSHELL_REBUILD_AND_DEFECT_REGISTER.md](docs/POWERSHELL_REBUILD_AND_DEFECT_REGISTER.md) for the replacement-computer rebuild record. See [docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md](docs/BCT_COMPUTER_NEXT_GENERATION_SPEC.md) for the BCT runtime architecture. Also see [docs/BCT_COMPUTER_ROADMAP.md](docs/BCT_COMPUTER_ROADMAP.md), [docs/CLAIMS_AND_VALIDATION.md](docs/CLAIMS_AND_VALIDATION.md), and [docs/IMPROVEMENTS_AND_TEST_UPGRADES.md](docs/IMPROVEMENTS_AND_TEST_UPGRADES.md) for delivery phases, claim status, test coverage, engineering rationale, and release gates.
 
 
 ## AVA Resource Governor (cross-platform prototype)
