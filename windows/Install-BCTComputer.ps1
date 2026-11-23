@@ -11,6 +11,10 @@ $remote=& git -C $repo remote get-url origin; if ($LASTEXITCODE -ne 0 -or $remot
 $branch=& git -C $repo branch --show-current; if ($branch -ne 'main') { throw "Expected main, found $branch" }
 & git -C $repo fetch origin main; if ($LASTEXITCODE -ne 0) { throw 'GitHub connection/fetch failed.' }
 if ((& git -C $repo rev-parse HEAD) -ne (& git -C $repo rev-parse origin/main)) { throw 'Checkout differs from origin/main. Review changes and fast-forward before installing.' }
+$packageTarget=Join-Path $InstallRoot 'bct_computer'
+if (Test-Path -LiteralPath $packageTarget) {
+    throw "Existing BCT package target detected: $packageTarget. No files were overwritten. Back up and inspect the existing installation; use a separately reviewed versioned-upgrade procedure instead of rerunning this bootstrap."
+}
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 $venv=Join-Path $InstallRoot '.venv'; if (-not (Test-Path $venv)) { & py -3 -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'venv creation failed.' } }
 $python=Join-Path $venv 'Scripts\python.exe'; Copy-Item (Join-Path $repo 'bct_computer') (Join-Path $InstallRoot 'bct_computer') -Recurse -Force
