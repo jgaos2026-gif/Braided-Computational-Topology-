@@ -1,0 +1,231 @@
+{
+  "room": "JGA Test Room",
+  "started": "2026-11-24T02:02:00.543987Z",
+  "finished": "2026-11-24T02:02:01.908999Z",
+  "host": "htch-runtime",
+  "overall": "PASS",
+  "passed": 27,
+  "total": 27,
+  "ram": {
+    "baseline_mb": 21.3,
+    "peak_mb": 321.2,
+    "after_mb": 21.2,
+    "freed_mb": 300.0
+  },
+  "hashes": {
+    "original_sha256": "a144c2530e192a008ba39ec3dca71ff7aeb20c05b96cb383a73c18337d71750e",
+    "rot_sha256": "7f8bb385928b0d49a26fcaeb7a27b3c24613a919196090094a8b742db4b3599a",
+    "corruption_sha256": "1330d28e44db14671a9c82922fc5903c914e542301ef8b995b0d3e0aa19cfc6b"
+  },
+  "checkpoints": {
+    "setback_1": "494bce32-da6f-4d51-8058-ff5d87fcbc3e",
+    "setback_2": "955c11fb-f5d7-463a-b236-c9b15cb4f4bb"
+  },
+  "health": {
+    "os": "Linux 7.0.0-44-generic (x86_64)",
+    "python": "3.12.3",
+    "node": "v24.22.1",
+    "cpus": 4,
+    "load_avg_1m": 4.18,
+    "mem_total_mb": 7934,
+    "mem_available_mb": 1857,
+    "disk_root_free_gb": 7.43,
+    "disk_workspace_free_gb": 144.44,
+    "uptime_hours": 0.02,
+    "ledger_events": 29,
+    "sections": [
+      "proof-section"
+    ]
+  },
+  "checks": [
+    {
+      "family": "ram",
+      "name": "pressure_applied",
+      "ok": true,
+      "detail": "RSS rose 21.3 -> 321.2 MB (+300.0 MB)",
+      "at": "2026-11-24T02:02:01.107908Z"
+    },
+    {
+      "family": "ram",
+      "name": "pressure_reduced",
+      "ok": true,
+      "detail": "RSS fell 321.2 -> 21.2 MB (-300.0 MB); system MemAvailable recovered to 1870 MB",
+      "at": "2026-11-24T02:02:01.161316Z"
+    },
+    {
+      "family": "enroll",
+      "name": "cold_write",
+      "ok": true,
+      "detail": "enrolled record.txt sha256=a144c2530e192a00... (68 bytes)",
+      "at": "2026-11-24T02:02:01.287395Z"
+    },
+    {
+      "family": "setback",
+      "name": "checkpoint_1",
+      "ok": true,
+      "detail": "sectional setback (checkpoint) certified: 494bce32-da6f-4d51-8058-ff5d87fcbc3e",
+      "at": "2026-11-24T02:02:01.315150Z"
+    },
+    {
+      "family": "scan",
+      "name": "healthy_baseline",
+      "ok": true,
+      "detail": "scan healthy=True before any attack",
+      "at": "2026-11-24T02:02:01.330491Z"
+    },
+    {
+      "family": "ram",
+      "name": "hot_load_within_budget",
+      "ok": true,
+      "detail": "file staged WARM then loaded HOT: 68 bytes inside the 8 MB budget",
+      "at": "2026-11-24T02:02:01.359271Z"
+    },
+    {
+      "family": "rot",
+      "name": "rot_differs",
+      "ok": true,
+      "detail": "bit rot flipped one byte: sha256 a144c2530e192a00... -> 7f8bb385928b0d49...",
+      "at": "2026-11-24T02:02:01.359663Z"
+    },
+    {
+      "family": "rot",
+      "name": "rot_detected_and_quarantined",
+      "ok": true,
+      "detail": "scan healthy=False, section quarantined=True",
+      "at": "2026-11-24T02:02:01.389131Z"
+    },
+    {
+      "family": "hack",
+      "name": "write_blocked",
+      "ok": true,
+      "detail": "refused as it must be: Section proof-section is quarantined (SB688 fail-closed)",
+      "at": "2026-11-24T02:02:01.389201Z"
+    },
+    {
+      "family": "hack",
+      "name": "promotion_blocked",
+      "ok": true,
+      "detail": "refused as it must be: SB688 blocked promotion from quarantined section",
+      "at": "2026-11-24T02:02:01.389221Z"
+    },
+    {
+      "family": "hack",
+      "name": "checkpoint_blocked",
+      "ok": true,
+      "detail": "refused as it must be: Cannot certify checkpoint from quarantined section",
+      "at": "2026-11-24T02:02:01.389236Z"
+    },
+    {
+      "family": "recovery",
+      "name": "sb712_authorize",
+      "ok": true,
+      "detail": "two-voter quorum authorized: ['castle_alpha', 'castle_beta']",
+      "at": "2026-11-24T02:02:01.403762Z"
+    },
+    {
+      "family": "recovery",
+      "name": "phoenix_recover",
+      "ok": true,
+      "detail": "recovered from setback 494bce32-da6f-4d51-8058-ff5d87fcbc3e",
+      "at": "2026-11-24T02:02:01.503430Z"
+    },
+    {
+      "family": "recovery",
+      "name": "restored_byte_identical",
+      "ok": true,
+      "detail": "restored 68 bytes, sha256=a144c2530e192a00... matches original=True",
+      "at": "2026-11-24T02:02:01.503608Z"
+    },
+    {
+      "family": "integrity",
+      "name": "ledger_intact_after_rot_recovery",
+      "ok": true,
+      "detail": "Verified 16 events",
+      "at": "2026-11-24T02:02:01.504602Z"
+    },
+    {
+      "family": "recovery",
+      "name": "section_reopened",
+      "ok": true,
+      "detail": "quarantined=False",
+      "at": "2026-11-24T02:02:01.504638Z"
+    },
+    {
+      "family": "setback",
+      "name": "checkpoint_2",
+      "ok": true,
+      "detail": "second sectional setback certified: 955c11fb-f5d7-463a-b236-c9b15cb4f4bb",
+      "at": "2026-11-24T02:02:01.582013Z"
+    },
+    {
+      "family": "corruption",
+      "name": "corruption_injected",
+      "ok": true,
+      "detail": "injected corruption, sha256 now 1330d28e44db1467...",
+      "at": "2026-11-24T02:02:01.611978Z"
+    },
+    {
+      "family": "corruption",
+      "name": "corruption_detected_and_quarantined",
+      "ok": true,
+      "detail": "scan healthy=False, section quarantined=True",
+      "at": "2026-11-24T02:02:01.641902Z"
+    },
+    {
+      "family": "recovery",
+      "name": "phoenix_recover_2",
+      "ok": true,
+      "detail": "recovered from setback 955c11fb-f5d7-463a-b236-c9b15cb4f4bb",
+      "at": "2026-11-24T02:02:01.769237Z"
+    },
+    {
+      "family": "recovery",
+      "name": "restored_byte_identical_2",
+      "ok": true,
+      "detail": "restored 68 bytes, matches original=True",
+      "at": "2026-11-24T02:02:01.769478Z"
+    },
+    {
+      "family": "integrity",
+      "name": "ledger_intact_after_corruption_recovery",
+      "ok": true,
+      "detail": "Verified 28 events",
+      "at": "2026-11-24T02:02:01.771285Z"
+    },
+    {
+      "family": "trio",
+      "name": "truth_verifies_all",
+      "ok": true,
+      "detail": "Truth re-verified every section (1 section(s)): all healthy",
+      "at": "2026-11-24T02:02:01.789033Z"
+    },
+    {
+      "family": "trio",
+      "name": "warrior_contains_nothing",
+      "ok": true,
+      "detail": "Warrior: quarantined sections = []",
+      "at": "2026-11-24T02:02:01.790459Z"
+    },
+    {
+      "family": "trio",
+      "name": "phoenix_restore_proven",
+      "ok": true,
+      "detail": "Phoenix: ledger Verified 29 events; PHOENIX_RECOVERY_COMPLETE present in the ledger: True",
+      "at": "2026-11-24T02:02:01.792383Z"
+    },
+    {
+      "family": "trio",
+      "name": "trio_reset",
+      "ok": true,
+      "detail": "TRIO RESET: Truth verified, Warrior holds nothing, Phoenix restored - SYSTEM HEALTHY",
+      "at": "2026-11-24T02:02:01.792426Z"
+    },
+    {
+      "family": "health",
+      "name": "system_health_reported",
+      "ok": true,
+      "detail": "4 CPUs, load 4.18, 1857 MB RAM free, 144.44 GB disk free, ledger holds 29 events",
+      "at": "2026-11-24T02:02:01.908950Z"
+    }
+  ]
+}
