@@ -1167,15 +1167,30 @@
 
   elements.resetRoom.addEventListener("click", async () => {
     const confirmed = window.confirm(
-      "Reset only this browser-local room ledger? Export first if you need durable proof."
+      "Reset this room's ledger? The current ledger is archived on this machine first (nothing is deleted), then a fresh genesis starts. Export first if you need the proof off this machine."
     );
     if (!confirmed) {
       return;
     }
 
-    localStorage.removeItem(ledgerKey);
-    elements.actionFeedback.textContent = "Local room reset. New genesis created.";
-    render(await ensureGenesis());
+    try {
+      const response = await fetch("/api/ledger/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "RESET" }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Reset failed.");
+      }
+      localStorage.removeItem(ledgerKey);
+      elements.actionFeedback.textContent = result.archived
+        ? "Local room reset. Previous ledger archived as " + result.archived + ". New genesis created."
+        : "Local room reset. New genesis created.";
+      render(await ensureGenesis());
+    } catch (_error) {
+      elements.actionFeedback.textContent = "Reset failed: " + (_error.message || "server did not answer.");
+    }
   });
 
   elements.avaForm.addEventListener("submit", (event) => {
