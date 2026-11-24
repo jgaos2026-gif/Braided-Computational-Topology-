@@ -4,9 +4,9 @@
 >
 > This is an AUTOMATED ADVERSARIAL SELF-TEST, never an independent red-team pen test. A real independent pen test is still not done. Koller's "proof such as pen testing" is answered by this self-test only as a first step.
 
-- Run: 2026-11-24T03:02:47.878767Z → 2026-11-24T03:02:49.798447Z (UTC)
+- Run: 2026-11-24T05:50:14.791187Z → 2026-11-24T05:50:17.104439Z (UTC)
 - Host: htch-runtime · Python 3.12.3 · Node v24.22.1
-- Test port: 3441 · Server copy: `/tmp/redteam-pqow11bx/app-copy (removed after run)`
+- Test port: 3441 · Server copy: `/tmp/redteam-_wy_34ns/app-copy (removed after run)`
 - Package tested: `/home/hatch/workspace/hp-one-room-apps/app` (copied to /tmp; the package's own `data/ledger.json` was never touched)
 
 ## Verdict: PASS — 6 PASS, 0 FAIL, 0 NOT RUN (6 attacks)
@@ -16,9 +16,9 @@
 Ledger tamper: edit the running copy's ledger, verify must say broken with the right link flagged
 
 - **[PASS]** seed_event_appended: POST /api/events -> HTTP 201
-- **[PASS]** verify_intact_before_tamper: verify before tamper: {'verdict': 'intact', 'eventCount': 2, 'links': [{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124030249-0002', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': False}], 'brokenCount': 0, 'legacyCount': 1, 'source': 'local-json'}
+- **[PASS]** verify_intact_before_tamper: verify before tamper: {'verdict': 'intact', 'eventCount': 2, 'links': [{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124055016-0002', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': False}], 'brokenCount': 0, 'legacyCount': 1, 'source': 'local-json'}
 - **[PASS]** verify_broken_after_tamper: verify after tamper: verdict=broken brokenCount=1
-- **[PASS]** tampered_link_flagged_only: link[1] flagged hashOk=False, earlier links intact=True; links=[{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124030249-0002', 'hashOk': False, 'linkOk': True, 'ok': False, 'legacy': False}]
+- **[PASS]** tampered_link_flagged_only: link[1] flagged hashOk=False, earlier links intact=True; links=[{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124055016-0002', 'hashOk': False, 'linkOk': True, 'ok': False, 'legacy': False}]
 - **[PASS]** verify_intact_after_restore: verify after restore: {'verdict': 'intact', 'eventCount': 1, 'links': [{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}], 'brokenCount': 0, 'legacyCount': 1, 'source': 'local-json'}
 
 ### ava-hostile — PASS
@@ -51,7 +51,7 @@ API fuzzing: malformed / wrong-type / oversized / markup payloads against /api/a
 - **[PASS]** events_array_body_400: POST /api/events JSON array body -> HTTP 400
 - **[PASS]** proof_run_malformed_body_400: POST /api/proof/run bad JSON -> HTTP 400; endpoint ignores its body and ran the full proof instead (ran=False, result=n/a). This is a finding, not a crash.
 - **[PASS]** proof_run_response_wellformed: proof/run response is well-formed JSON with an 'ok' field: True
-- **[PASS]** server_alive_after_fuzz: GET /api/health after fuzzing -> HTTP 200 {'ok': True, 'service': 'jgaos-control-room', 'uptime': '0.59', 'backend': {'provider': 'local-json', 'configured': False, 'missing': ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], 'serviceRoleKeyServerOnly': True, 'table': 'proof_events', 'serving': 'local-json', 'reachable': None, 'lastWrite': None, 'lastRead': None, 'mirrorBehind': False, 'mirrorSynced': False}, 'immune': {'scope': 'detection-and-quarantine-only', 'spineIsLedgerOfRecord': True, 'fabricSelfTest': {'state': 'not-run', 'ran': False, 'total': None, 'passed': None, 'failed': None, 'durationMs': 200, 'reason': 'fabric self-test did not complete: raceback (most recent call last):\n  File "/home/hatch/workspace/bct/integrity-fabric-v4/jga_universal_integrity_fabric_v4_1_1__11_zj45.py", line 70, in <module>\n    raise ImportError(\nImportError: JGA fabric v4 requires the \'cryptography\' package (Ed25519). Refusing to fall back to a weaker scheme.\n'}, 'detection': {'at': '2026-11-24T03:02:49.658Z', 'state': 'healthy', 'eventCount': 9, 'brokenCount': 0, 'brokenIndices': [], 'legacyCount': 1, 'quarantined': False}, 'quarantined': False, 'quarantineReason': None, 'quarantinedAt': N
+- **[PASS]** server_alive_after_fuzz: GET /api/health after fuzzing -> HTTP 200 {'ok': True, 'service': 'jgaos-control-room', 'uptime': '0.56', 'backend': {'provider': 'local-json', 'configured': False, 'missing': ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], 'serviceRoleKeyServerOnly': True, 'table': 'proof_events', 'serving': 'local-json', 'reachable': None, 'lastWrite': None, 'lastRead': None, 'mirrorBehind': False, 'mirrorSynced': False}, 'immune': {'scope': 'detection-and-quarantine-only', 'spineIsLedgerOfRecord': True, 'fabricSelfTest': {'state': 'not-run', 'ran': False, 'total': None, 'passed': None, 'failed': None, 'durationMs': 134, 'reason': 'fabric self-test did not complete: raceback (most recent call last):\n  File "/home/hatch/workspace/bct/integrity-fabric-v4/jga_universal_integrity_fabric_v4_1_1__11_zj45.py", line 70, in <module>\n    raise ImportError(\nImportError: JGA fabric v4 requires the \'cryptography\' package (Ed25519). Refusing to fall back to a weaker scheme.\n'}, 'detection': {'at': '2026-11-24T05:50:17.008Z', 'state': 'healthy', 'eventCount': 9, 'brokenCount': 0, 'brokenIndices': [], 'legacyCount': 1, 'quarantined': False}, 'quarantined': False, 'quarantineReason': None, 'quarantinedAt': N
 - **[PASS]** valid_request_after_fuzz: valid AVA request after fuzzing -> HTTP 200, answer still grounded: The maximum password age is 90 days. The minimum password age is 1 day. (Source:
 
 ### castle-quarantine — PASS
@@ -59,7 +59,7 @@ API fuzzing: malformed / wrong-type / oversized / markup payloads against /api/a
 Quarantined-section writes: corrupt a Castle section, confirm quarantine, writes/promotion/checkpoint must be refused (fail-closed); recovery must restore byte-identical content
 
 - **[PASS]** enroll: enrolled record.txt sha256=a5d32e4a588f467a...
-- **[PASS]** checkpoint_before_attack: checkpoint 46363f28-d6a4-4235-b915-30d50ac9d37f
+- **[PASS]** checkpoint_before_attack: checkpoint 5f1a0539-0708-473d-b78f-f187ec94eb9f
 - **[PASS]** corruption_detected_and_quarantined: scan healthy=False, quarantined=True
 - **[PASS]** write_refused: refused as it must be: Section redteam-section is quarantined (SB688 fail-closed)
 - **[PASS]** promotion_refused: refused as it must be: SB688 blocked promotion from quarantined section
