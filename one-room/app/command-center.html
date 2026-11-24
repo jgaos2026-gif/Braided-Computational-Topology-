@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Command Center — JGA Enterprises One Room</title>
+  <meta
+    name="description"
+    content="Command Center: one live view of the One Room system — the real ledger braid, live system measures, and the live feed. Local only; no external action."
+  />
+  <link rel="stylesheet" href="styles/command-center.css" />
+  <link rel="stylesheet" href="styles/jga-brand.css" />
+</head>
+<body>
+<header class="jga-brand-bar">
+  <span class="jga-brand-mark" aria-hidden="true">&#9670;</span>
+  <span class="jga-brand-name">JGA ENTERPRISES</span>
+  <span class="jga-brand-dba">dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span class="jga-brand-scheme">BLACK + GOLD</span>
+</header>
+  <main class="cc-shell">
+    <nav class="room-nav cc-tabs" aria-label="Rooms">
+      <a href="index.html">Control</a>
+      <a href="proof.html">Proof</a>
+      <a href="braid.html">Braid</a>
+      <a href="bct-rooms.html">BCT Rooms</a>
+      <a href="command-center.html" aria-current="page">Command Center</a>
+    </nav>
+
+    <header class="cc-title" aria-labelledby="cc-title">
+      <div>
+        <p class="eyebrow">JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS &bull; One Room Runtime</p>
+        <h1 id="cc-title">Sovereign Stitch Command Center</h1>
+        <p class="cc-copy">
+          One live view of the room: the real ledger braid, live system measures, and the live feed.
+          Every value on this page comes from a live API call — nothing here is copied from a photo.
+        </p>
+      </div>
+      <p class="cc-updated" id="ccUpdated" role="status" aria-live="polite">Loading live data…</p>
+    </header>
+
+    <div class="cc-grid">
+      <!-- Left: clickable rooms, like the old Command Center sidebar. -->
+      <aside class="cc-rooms" aria-labelledby="cc-rooms-title">
+        <h2 id="cc-rooms-title">Clickable Rooms</h2>
+        <ul>
+          <li><a href="index.html">Control Room</a></li>
+          <li><a href="proof.html">Proof Room</a></li>
+          <li><a href="braid.html">Braid Room</a></li>
+          <li><a href="index.html#ava-conversation-title">AVA Conversation</a></li>
+          <li><a href="bct-rooms.html">BCT Rooms Console</a></li>
+        </ul>
+        <p class="cc-note">Rooms open in this tab. The AVA link opens the Control Room at the AVA conversation.</p>
+      </aside>
+
+      <!-- Center: the real braid, drawn from the live ledger. -->
+      <section class="cc-braid" aria-labelledby="cc-braid-title">
+        <h2 id="cc-braid-title">Braid Visual</h2>
+        <p class="cc-braid-sub" id="ccBraidSub">Loading ledger…</p>
+        <p class="cc-legend" aria-label="Braid legend">
+          <span><span class="cc-swatch cc-swatch--genesis" aria-hidden="true"></span> Genesis</span>
+          <span><span class="cc-swatch cc-swatch--ok" aria-hidden="true"></span> Verified · intact</span>
+          <span><span class="cc-swatch cc-swatch--broken" aria-hidden="true"></span> Broken / tampered</span>
+          <span><span class="cc-swatch cc-swatch--pending" aria-hidden="true"></span> Not verified yet</span>
+        </p>
+        <div class="cc-braid-wrap">
+          <svg id="ccBraidSvg" class="cc-braid-svg" role="group" aria-label="Ledger events as a braid ring"></svg>
+        </div>
+        <p class="cc-braid-hint">Each ring node is one real ledger event, in chain order. Select a node to inspect it.</p>
+        <div id="ccEventDetail" class="cc-detail" aria-live="polite">
+          <p class="cc-empty">Loading ledger…</p>
+        </div>
+      </section>
+
+      <!-- Right: live system measures + live feed. -->
+      <aside class="cc-right" aria-label="Live system measures and live feed">
+        <section class="cc-measures" aria-labelledby="cc-measures-title">
+          <h2 id="cc-measures-title">Live System Measures</h2>
+          <dl>
+            <div><dt>Service</dt><dd id="mService">Loading…</dd></div>
+            <div><dt>Uptime</dt><dd id="mUptime">Loading…</dd></div>
+            <div><dt>Backend</dt><dd id="mBackend">Loading…</dd></div>
+            <div><dt>Spine</dt><dd id="mSpine">Loading…</dd></div>
+            <div><dt>Braid verify</dt><dd id="mBraidVerify">Loading…</dd></div>
+            <div><dt>Spine verify</dt><dd id="mSpineVerify">Loading…</dd></div>
+            <div><dt>Immune</dt><dd id="mImmune">Loading…</dd></div>
+            <div><dt>Quarantine</dt><dd id="mQuarantine">Loading…</dd></div>
+            <div><dt>AVA</dt><dd id="mAva">Loading…</dd></div>
+            <div><dt>BCT Computer</dt><dd id="mBct">Loading…</dd></div>
+            <div><dt>Prior proof</dt><dd id="mProofPrior">Loading…</dd></div>
+          </dl>
+          <p class="cc-note">“Not available” means the live endpoint did not report a value on this machine — it is never filled in from a photo or a guess.</p>
+        </section>
+
+        <section class="cc-feed" aria-labelledby="cc-feed-title">
+          <h2 id="cc-feed-title">Live Feed</h2>
+          <ol id="ccFeed" class="cc-feed-list" aria-live="polite">
+            <li class="cc-empty">Loading ledger…</li>
+          </ol>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Bottom: only actions that are real. -->
+    <section class="cc-actions" aria-label="Command Center actions">
+      <button id="ccVerifyNow" class="cc-button cc-button--primary" type="button">Verify braid now</button>
+      <button id="ccRefreshNow" class="cc-button" type="button">Refresh now</button>
+      <a class="cc-button cc-button--link" href="proof.html">Open Proof Room</a>
+      <a class="cc-button cc-button--link" href="braid.html">Open Braid Room</a>
+      <p id="ccActionFeedback" class="cc-feedback" role="status" aria-live="polite">Auto-refresh every 15 seconds, and whenever this tab becomes visible again.</p>
+    </section>
+  </main>
+<footer class="jga-brand-footer">
+  <span><span class="jga-brand-mark" aria-hidden="true">&#9670;</span> JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span>BLACK + GOLD</span>
+  <span>Local only &mdash; no external action from this room.</span>
+</footer>
+
+  <script src="scripts/command-center.js" defer></script>
+</body>
+</html>
