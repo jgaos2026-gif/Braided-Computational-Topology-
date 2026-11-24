@@ -1,0 +1,30 @@
+{
+  "created_at_utc": "2026-11-23T23:45:07Z",
+  "items": {
+    "A01": {
+      "service": "nginx",
+      "type": "disable-service",
+      "was_active": "inactive",
+      "was_enabled": "enabled"
+    },
+    "A02": {
+      "key": "PASS_MAX_DAYS",
+      "type": "set-login-policy",
+      "was_value": "99999"
+    },
+    "A03": {
+      "key": "PASS_MIN_DAYS",
+      "type": "set-login-policy",
+      "was_value": "0"
+    },
+    "A04": {
+      "existed_before": false,
+      "file": "/etc/sysctl.d/99-jga-hardening.conf",
+      "previous_content": null,
+      "type": "write-sysctl-conf"
+    }
+  },
+  "login_defs_backup": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/linux_hardening/evidence/run-20261123-234506/login.defs.backup",
+  "login_defs_backup_sha256": "26091fa084e8b4184c22cd877baae611427832fa5c03b668649c3bb168d8f1e2",
+  "plan_sha256": "b6a4f5eab54b6ef2aab958f62c21ac1337d2440e3a80597f63eefb6f31473170"
+}

@@ -1,0 +1,80 @@
+{
+  "applied_at_utc": "2026-11-23T23:45:07Z",
+  "applied_count": 4,
+  "approval": {
+    "approved_action_ids": [
+      "A01",
+      "A02",
+      "A03",
+      "A04"
+    ],
+    "approved_at_utc": "2026-11-23T23:45:07Z",
+    "note": "Operator approval recorded. Only approved 'this-system' actions will be applied.",
+    "operator": "demo-operator"
+  },
+  "failed": [],
+  "results": [
+    {
+      "applied": true,
+      "id": "A01",
+      "notes": [
+        "Synchronizing state of nginx.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.\nExecuting: /usr/lib/systemd/systemd-sysv-install disable nginx\nRemoved \"/etc/systemd/system/multi-user.target.wants/nginx.service\"."
+      ],
+      "state_after": "disabled",
+      "target": "nginx",
+      "type": "disable-service",
+      "verified": true
+    },
+    {
+      "applied": true,
+      "id": "A02",
+      "notes": [],
+      "target": "PASS_MAX_DAYS=90",
+      "type": "set-login-policy",
+      "value_after": "90",
+      "verified": true
+    },
+    {
+      "applied": true,
+      "id": "A03",
+      "notes": [],
+      "target": "PASS_MIN_DAYS=1",
+      "type": "set-login-policy",
+      "value_after": "1",
+      "verified": true
+    },
+    {
+      "applied": true,
+      "id": "A04",
+      "notes": [
+        "runtime sysctl application attempted; see runtime_application. In this container the writes are denied (no sysctl write access), so the runtime values are unchanged and the persistent config takes effect on a target system at boot."
+      ],
+      "runtime_application": {
+        "net.ipv4.conf.all.accept_redirects": {
+          "applied": true,
+          "returncode": 0,
+          "stderr": "sysctl: permission denied on key \"net.ipv4.conf.all.accept_redirects\", ignoring",
+          "stdout": "net.ipv4.conf.all.accept_redirects = 0"
+        },
+        "net.ipv4.conf.all.log_martians": {
+          "applied": true,
+          "returncode": 0,
+          "stderr": "sysctl: permission denied on key \"net.ipv4.conf.all.log_martians\", ignoring",
+          "stdout": "net.ipv4.conf.all.log_martians = 1"
+        },
+        "net.ipv4.conf.all.send_redirects": {
+          "applied": true,
+          "returncode": 0,
+          "stderr": "sysctl: permission denied on key \"net.ipv4.conf.all.send_redirects\", ignoring",
+          "stdout": "net.ipv4.conf.all.send_redirects = 0"
+        }
+      },
+      "target": "/etc/sysctl.d/99-jga-hardening.conf",
+      "type": "write-sysctl-conf",
+      "verified": true
+    }
+  ],
+  "tool": "jga_harden",
+  "tool_version": "1.1.0",
+  "verified_count": 4
+}
