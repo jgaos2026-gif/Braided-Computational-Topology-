@@ -1,0 +1,13 @@
+[DOC-03] Policy on Authorized Actions (Synthetic)
+
+§1 Approval
+Only the operator on duty may approve a hardening change.
+
+§2 Baseline
+A change may be applied only after the baseline checkpoint has been recorded.
+
+§3 Recovery
+Recovery must restore the recorded baseline exactly. After recovery, the hardening score must return to its before value.
+
+§4 Grounding
+A fact not present in the approved documents must never be stated as fact.
