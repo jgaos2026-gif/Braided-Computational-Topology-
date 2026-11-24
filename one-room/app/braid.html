@@ -3,16 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Braid Room — JGAOS2026-GIF One Room</title>
+  <title>Braid Room — JGA Enterprises One Room</title>
   <meta
     name="description"
-    content="Braid Room: the hash-linked local ledger chain end to end, with per-link verification. Local only; no external action."
+    content="Braid Room: the hash-linked local ledger chain as an interactive flow diagram, with per-link verification. Local only; no external action."
   />
   <link rel="stylesheet" href="styles/control-room.css" />
+  <link rel="stylesheet" href="styles/jga-brand.css" />
+  <link rel="stylesheet" href="styles/braid-flow.css" />
 </head>
 <body>
 <div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
   <div class="stage-glow" aria-hidden="true"></div>
+<header class="jga-brand-bar">
+  <span class="jga-brand-mark" aria-hidden="true">&#9670;</span>
+  <span class="jga-brand-name">JGA ENTERPRISES</span>
+  <span class="jga-brand-dba">dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span class="jga-brand-scheme">BLACK + GOLD</span>
+</header>
   <main class="room-shell">
     <nav class="room-nav" aria-label="Rooms">
       <a href="/index.html">Control</a>
@@ -22,11 +30,13 @@
     </nav>
     <header class="hero" aria-labelledby="room-title">
       <div>
-        <p class="eyebrow">JGAOS2026-GIF • One Room Runtime</p>
+        <p class="eyebrow">JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS &bull; One Room Runtime</p>
         <h1 id="room-title">Braid Room</h1>
         <p class="hero-copy">
-          The hash-linked ledger chain, end to end. Each event's hash is recomputed with the same
-          canonical hash the server uses, and each prevHash link is checked against the event before it.
+          The hash-linked ledger chain, end to end, as a living flow. Each event is a node;
+          each link is checked by re-hashing the event and matching its prevHash to the
+          event before it. Colours show the real verification result — green only when
+          the chain was just re-hashed and confirmed intact.
         </p>
       </div>
       <section class="boundary-card" aria-label="Local boundary">
@@ -44,7 +54,7 @@
           <p class="eyebrow">Chain Verification</p>
           <h2 id="verify-title">Verify the chain</h2>
         </div>
-        <p class="small-boundary">Recomputes every event hash and checks every prevHash link.</p>
+        <p class="small-boundary">Recomputes every event hash and checks every prevHash link, then re-colours the flow from the result.</p>
       </div>
       <div class="utility-row">
         <button id="verifyBraid" class="room-button primary" type="button">Verify</button>
@@ -53,108 +63,42 @@
     </section>
 
     <section aria-labelledby="chain-title">
-      <h2 id="chain-title">Chain</h2>
-      <div id="braidList" aria-live="polite"><p>Loading ledger…</p></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Hash Chain</p>
+          <h2 id="chain-title">Chain flow</h2>
+        </div>
+        <p class="small-boundary">Select any event in the flow to inspect it. The flow refreshes itself when a new event is appended.</p>
+      </div>
+
+      <div id="braidFlow" class="braid-flow">
+        <p class="flow-legend" aria-label="Flow legend">
+          <span><span class="legend-swatch legend-swatch--genesis" aria-hidden="true"></span> Genesis</span>
+          <span><span class="legend-swatch legend-swatch--ok" aria-hidden="true"></span> Verified · intact</span>
+          <span><span class="legend-swatch legend-swatch--broken" aria-hidden="true"></span> Broken / tampered</span>
+          <span><span class="legend-swatch legend-swatch--pending" aria-hidden="true"></span> Not verified yet</span>
+        </p>
+        <div id="flowScroll" class="flow-scroll" tabindex="0" aria-label="Hash chain flow diagram. Use Tab to reach an event, then Enter to inspect it.">
+          <svg id="flowSvg" class="flow-svg" role="group" aria-label="Ledger events linked in hash order"></svg>
+        </div>
+        <p class="flow-meta">
+          <strong id="flowSummary" role="status" aria-live="polite">Loading ledger…</strong>
+          <span id="flowUpdated" class="flow-updated"></span>
+        </p>
+        <div id="flowDetail" class="flow-detail" aria-live="polite">
+          <p class="flow-empty">Loading ledger…</p>
+        </div>
+      </div>
     </section>
 
     <p><a href="/index.html">Back to the Control Room</a> · <a href="/proof.html">Proof Room</a></p>
   </main>
+<footer class="jga-brand-footer">
+  <span><span class="jga-brand-mark" aria-hidden="true">&#9670;</span> JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span>BLACK + GOLD</span>
+  <span>Local only &mdash; no external action from this room.</span>
+</footer>
 
-  <script>
-    (function () {
-      var verdictById = {};
-
-      function el(tag, text, className) {
-        var node = document.createElement(tag);
-        if (text != null) node.textContent = text;
-        if (className) node.className = className;
-        return node;
-      }
-
-      function renderChain(events) {
-        var list = document.getElementById('braidList');
-        list.replaceChildren();
-        if (!events.length) {
-          list.appendChild(el('p', 'No backend ledger data reported yet.'));
-          return;
-        }
-        events.forEach(function (event, index) {
-          var card = el('article', null, 'braid-link');
-          var heading = el('h3', (index + 1) + '. ' + (event.action || 'EVENT'));
-          card.appendChild(heading);
-          var verdict = verdictById[event.id];
-          if (verdict) {
-            var label = verdict.ok ? 'Link OK' : 'Link BROKEN';
-            var cls = verdict.ok ? 'verdict-pass' : 'verdict-fail';
-            var detail = 'Hash ' + (verdict.hashOk ? 'OK' : 'MISMATCH') +
-              ' · prevHash link ' + (verdict.linkOk ? 'OK' : 'BROKEN');
-            card.appendChild(el('p', label + ' — ' + detail, cls));
-          } else {
-            card.appendChild(el('p', 'Not verified yet in this visit. Press Verify above.'));
-          }
-          var listEl = el('dl');
-          var rows = [
-            ['ID', event.id || '—'],
-            ['Created', event.createdAt || '—'],
-            ['Actor', event.actor || '—'],
-            ['Details', event.details || '—'],
-            ['Hash', event.hash || '—'],
-            ['prevHash', event.prevHash || '—'],
-          ];
-          rows.forEach(function (row) {
-            var div = el('div');
-            var dt = el('dt', row[0]);
-            var dd = el('dd', row[1]);
-            if (row[0] === 'Hash' || row[0] === 'prevHash') dd.className = 'hash-text';
-            div.append(dt, dd);
-            listEl.appendChild(div);
-          });
-          card.appendChild(listEl);
-          list.appendChild(card);
-        });
-      }
-
-      function loadChain() {
-        return fetch('/api/braid')
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            if (!data.available) {
-              document.getElementById('braidList').replaceChildren(
-                el('p', data.message || 'No backend ledger data reported yet.')
-              );
-              return null;
-            }
-            renderChain(data.events || []);
-            return data.events || [];
-          });
-      }
-
-      document.getElementById('verifyBraid').addEventListener('click', function () {
-        var result = document.getElementById('verifyResult');
-        result.textContent = 'Verifying…';
-        fetch('/api/braid/verify')
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            verdictById = {};
-            (data.links || []).forEach(function (link) { verdictById[link.id] = link; });
-            var verdict = data.verdict === 'intact' ? 'Chain intact' : 'Chain BROKEN';
-            var cls = data.verdict === 'intact' ? 'verdict-pass' : 'verdict-fail';
-            result.textContent = '';
-            result.appendChild(el('span', verdict + ' — ' + data.eventCount + ' event(s), ' +
-              data.brokenCount + ' broken link(s).', cls));
-            return loadChain();
-          })
-          .catch(function () {
-            result.textContent = 'Verification could not run on this machine.';
-          });
-      });
-
-      loadChain().catch(function () {
-        document.getElementById('braidList').replaceChildren(
-          el('p', 'Ledger could not be loaded from this machine.')
-        );
-      });
-    })();
-  </script>
+  <script src="scripts/braid-flow.js" defer></script>
 </body>
 </html>

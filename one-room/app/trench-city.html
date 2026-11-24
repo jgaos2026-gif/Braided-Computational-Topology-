@@ -5,18 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Trench City VR — Chicago</title>
   <meta name="description" content="Playable Trench City Chicago district inside OASIS." />
-  <meta name="theme-color" content="#050a0f" />
+  <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="trench-city-app.webmanifest" />
   <link rel="icon" href="assets/trench-city-icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles/trench-city.css" />
+  <link rel="stylesheet" href="styles/jga-brand.css" />
 </head>
 <body>
 <div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
   <main class="world-shell">
+<header class="jga-brand-bar jga-brand-bar--game">
+  <span class="jga-brand-mark" aria-hidden="true">&#9670;</span>
+  <span class="jga-brand-name">JGA ENTERPRISES</span>
+  <span class="jga-brand-dba">dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span class="jga-brand-scheme">BLACK + GOLD</span>
+</header>
     <canvas id="world" aria-label="Playable Trench City Chicago world"></canvas>
     <section id="startMenu" class="start-menu" aria-labelledby="startTitle">
       <form id="characterForm" class="character-card">
-        <p>OASIS PRESENTS</p><h1 id="startTitle">TRENCH CITY</h1><h2>Create your character</h2>
+        <p>JGA ENTERPRISES PRESENTS</p><h1 id="startTitle">TRENCH CITY</h1><h2>Create your character</h2>
         <div class="character-grid">
           <label>Name<input id="characterName" maxlength="24" value="Player One" required /></label>
           <label>Race / background<select id="characterRace"><option>Black</option><option>Latino</option><option>White</option><option>Asian</option><option>Native American</option><option>Middle Eastern</option><option>Mixed</option><option>Custom</option></select></label>
@@ -30,7 +37,7 @@
       </form>
     </section>
     <header class="hud top-hud">
-      <div><p>OASIS / TRENCH CITY</p><h1>Chicago — 26th & California</h1></div>
+      <div><p>JGA ENTERPRISES &bull; OASIS / TRENCH CITY</p><h1>Chicago — 26th & California</h1></div>
       <div class="status"><span id="braidState">Braid checking</span><span id="controllerState">Keyboard / touch ready</span><span id="fps">60 FPS target</span></div>
     </header>
     <section class="hud player-hud" aria-label="Player status">
@@ -61,6 +68,11 @@
       <button data-move="left">◀</button><button data-move="up">▲</button><button data-move="down">▼</button><button data-move="right">▶</button>
     </div>
     <aside class="legend" aria-label="Controls">Move: WASD / arrows / left stick · Look: mouse / right stick · A: interact · Start: pause</aside>
+<footer class="jga-brand-footer jga-brand-footer--game">
+  <span><span class="jga-brand-mark" aria-hidden="true">&#9670;</span> JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span>BLACK + GOLD</span>
+  <span>Local only &mdash; no external action from this room.</span>
+</footer>
   </main>
   <script src="scripts/trench-city.js"></script>
   <script src="scripts/trench-braid.js"></script>

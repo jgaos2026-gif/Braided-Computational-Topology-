@@ -53,7 +53,7 @@ To print a LAN URL, run the `Start-OasisVR.ps1` script from the project director
 
 ## Supabase
 
-Copy `.env.example` to `.env`, provide `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY`, and apply `supabase/001_brick_one.sql` in the Supabase SQL editor. Never expose the service-role key to browser code. Configured Supabase writes require a valid bearer token.
+Copy `.env.example` to `.env`, provide `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY`, and apply `supabase/001_brick_one.sql` in the Supabase SQL editor, then apply `supabase/002_one_room_proof_events.sql` after 001 (also in the dashboard SQL editor; it relaxes the action length, adds the event-id unique index, and documents the mirror contract). Never expose the service-role key to browser code. Configured Supabase writes require a valid bearer token.
 
 ## Verify
 

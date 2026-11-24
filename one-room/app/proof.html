@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Proof Room — JGAOS2026-GIF One Room</title>
+  <title>Proof Room — JGA Enterprises One Room</title>
   <meta
     name="description"
     content="Proof Room: real demo evidence from the Navy rehearsal run, with PASS / FAIL / NOT RUN labels. Local only; no external action."
   />
   <link rel="stylesheet" href="styles/control-room.css" />
+  <link rel="stylesheet" href="styles/jga-brand.css" />
 </head>
 <body>
 <div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
   <div class="stage-glow" aria-hidden="true"></div>
+<header class="jga-brand-bar">
+  <span class="jga-brand-mark" aria-hidden="true">&#9670;</span>
+  <span class="jga-brand-name">JGA ENTERPRISES</span>
+  <span class="jga-brand-dba">dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span class="jga-brand-scheme">BLACK + GOLD</span>
+</header>
   <main class="room-shell">
     <nav class="room-nav" aria-label="Rooms">
       <a href="/index.html">Control</a>
@@ -22,7 +29,7 @@
     </nav>
     <header class="hero" aria-labelledby="room-title">
       <div>
-        <p class="eyebrow">JGAOS2026-GIF • One Room Runtime</p>
+        <p class="eyebrow">JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS &bull; One Room Runtime</p>
         <h1 id="room-title">Proof Room</h1>
         <p class="hero-copy">
           Real evidence only. Every demo below is read from the evidence package on this machine —
@@ -53,6 +60,27 @@
       </dl>
     </section>
 
+    <section aria-labelledby="spine-title">
+      <h2 id="spine-title">Spine status — live</h2>
+      <p>
+        The integrity spine is the ledger of record under the rooms. This is a
+        live re-hash of the ledger on this machine — not the prior evidence.
+      </p>
+      <dl class="brick-metrics" id="spineSummary">
+        <div><dt>Ledger verdict</dt><dd id="spineVerdict">—</dd></div>
+        <div><dt>Events</dt><dd id="spineEventCount">—</dd></div>
+        <div><dt>Broken links</dt><dd id="spineBrokenCount">—</dd></div>
+        <div><dt>Pre-spine (legacy-hash) events</dt><dd id="spineLegacyCount">—</dd></div>
+      </dl>
+      <p id="spineDetail" role="status">Loading spine status…</p>
+      <h3>Immune system — detection / quarantine only</h3>
+      <p id="immuneDetail" role="status">Loading immune status…</p>
+      <p class="muted">
+        The immune layer detects tamper and quarantines; it never repairs the
+        chain and never writes ledger events. The spine stays the ledger of record.
+      </p>
+    </section>
+
     <section aria-labelledby="demos-title">
       <h2 id="demos-title">Demos</h2>
       <div id="demoList" aria-live="polite"><p>Loading evidence…</p></div>
@@ -70,6 +98,19 @@
       <button id="runProofBtn" type="button">Run live proof test now</button>
       <p id="liveProofStatus" role="status"></p>
       <div id="liveProofResults"></div>
+      <h3>Live trace — step by step, as it runs</h3>
+      <p class="muted">
+        Each line below is printed by the live run as it executes (RAM numbers,
+        hashes, quarantine states). A failing step turns red the moment it lands.
+        This is the live run, never a replay of the prior 27/27 evidence.
+      </p>
+      <ol id="liveTrace" aria-live="polite"></ol>
+      <p id="liveTraceLinks" hidden>
+        Full live report files:
+        <a href="/proof/proof.json">proof.json</a> ·
+        <a href="/proof/PROOF-REPORT.md">PROOF-REPORT.md</a> ·
+        <a href="/proof/test-room.html">test-room.html</a>
+      </p>
       <p id="liveProofLink" hidden><a href="/proof/test-room.html">Full live Test Room report</a></p>
       <p class="muted">
         Honest limits: the prior run was on the build VM, not the HP. Rot was a real byte flip on disk.
@@ -85,6 +126,11 @@
 
     <p><a href="/index.html">Back to the Control Room</a> · <a href="/braid.html">Braid Room</a></p>
   </main>
+<footer class="jga-brand-footer">
+  <span><span class="jga-brand-mark" aria-hidden="true">&#9670;</span> JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span>BLACK + GOLD</span>
+  <span>Local only &mdash; no external action from this room.</span>
+</footer>
 
   <script>
     (function () {
@@ -160,9 +206,21 @@
       fetch('/api/proof/live')
         .then(function (res) { return res.json(); })
         .then(function (data) {
-          if (data.available) renderLiveProof(data);
+          if (data.available) {
+            renderLiveProof(data);
+          } else {
+            // No live run yet — show the API's message so the room never
+            // looks blank or broken.
+            document.getElementById('liveProofResults').replaceChildren(
+              el('p', (data.message || 'No live proof run yet on this machine.') + " Press 'Run live proof test now' to run it.")
+            );
+          }
         })
-        .catch(function () { /* no live run yet — nothing to show */ });
+        .catch(function () {
+          document.getElementById('liveProofResults').replaceChildren(
+            el('p', 'Live proof result could not be loaded.')
+          );
+        });
 
       function renderLiveProof(data) {
         var box = document.getElementById('liveProofResults');
@@ -179,12 +237,90 @@
         document.getElementById('liveProofLink').hidden = false;
       }
 
+      // Line classifier for the live trace — the FAIL rendering is driven
+      // by the line content itself: a line is red only when it carries a
+      // FAIL marker. Unit-tested against the shipped file (see
+      // VERIFICATION.md): a synthetic "[FAIL] ..." line classifies as
+      // "fail" and renders red; a "[PASS] ..." line classifies "pass".
+      function classifyTraceLine(line) {
+        if (/\[FAIL\]/.test(line) || /FAILED/.test(line)) return 'fail';
+        if (/\[PASS\]/.test(line)) return 'pass';
+        return 'info';
+      }
+
+      function renderTraceLine(line) {
+        var cls = classifyTraceLine(line.text);
+        var item = el('li', (line.t ? line.t.slice(11, 19) + ' ' : '') + line.text);
+        if (cls === 'fail') { item.style.color = '#c00'; item.style.fontWeight = '700'; }
+        if (cls === 'pass') { item.style.color = '#1a7f37'; }
+        return item;
+      }
+
+      var traceShown = 0;
+      var traceTimer = null;
+      function pollTrace() {
+        fetch('/api/proof/run/trace')
+          .then(function (res) { return res.json(); })
+          .then(function (trace) {
+            var list = document.getElementById('liveTrace');
+            var lines = trace.lines || [];
+            for (var i = traceShown; i < lines.length; i++) {
+              list.appendChild(renderTraceLine(lines[i]));
+            }
+            traceShown = lines.length;
+            if (trace.status === 'running') {
+              traceTimer = setTimeout(pollTrace, 300);
+            } else {
+              document.getElementById('liveTraceLinks').hidden = !(trace.status === 'done' && trace.result);
+              refreshSpine();
+            }
+          })
+          .catch(function () { /* trace endpoint unavailable — the final result still renders */ });
+      }
+
+      function refreshSpine() {
+        fetch('/api/spine/verify')
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            document.getElementById('spineVerdict').textContent = data.verdict === 'intact' ? 'INTACT' : 'BROKEN';
+            document.getElementById('spineEventCount').textContent = String(data.eventCount);
+            document.getElementById('spineBrokenCount').textContent = String(data.brokenCount);
+            document.getElementById('spineLegacyCount').textContent = String(data.legacyCount || 0);
+            document.getElementById('spineDetail').textContent =
+              data.verdict === 'intact'
+                ? 'Ledger intact: ' + data.eventCount + ' event(s) re-hashed, 0 broken.'
+                : 'Ledger BROKEN: ' + data.brokenCount + ' broken link(s). New appends are refused until the ledger is restored.';
+          })
+          .catch(function () {
+            document.getElementById('spineDetail').textContent = 'Spine status could not be loaded from this machine.';
+          });
+        fetch('/api/immune/status')
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            var fabric = data.fabricSelfTest || {};
+            var fabricText = fabric.ran
+              ? 'Fabric v4.1.1 self-test ran: ' + fabric.passed + '/' + fabric.total + ' passed, ' + fabric.failed + ' failed.'
+              : 'Fabric v4.1.1 self-test NOT RUN' + (fabric.reason ? ': ' + fabric.reason : '.');
+            var detection = data.detection || {};
+            document.getElementById('immuneDetail').textContent =
+              fabricText + ' Detection: ' + (detection.state || 'unknown') +
+              (data.quarantined ? ' — QUARANTINED: ' + (data.quarantineReason || '') : ' — not quarantined.');
+          })
+          .catch(function () {
+            document.getElementById('immuneDetail').textContent = 'Immune status could not be loaded from this machine.';
+          });
+      }
+      refreshSpine();
+
       document.getElementById('runProofBtn').addEventListener('click', function () {
         var btn = document.getElementById('runProofBtn');
         var status = document.getElementById('liveProofStatus');
         btn.disabled = true;
         status.textContent = 'Running the live proof test on this machine… (about a second)';
-        fetch('/api/proof/run', { method: 'POST' })
+        document.getElementById('liveTrace').replaceChildren();
+        document.getElementById('liveTraceLinks').hidden = true;
+        traceShown = 0;
+        fetch('/api/proof/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
           .then(function (res) { return res.json(); })
           .then(function (data) {
             btn.disabled = false;
@@ -198,8 +334,13 @@
           })
           .catch(function () {
             btn.disabled = false;
+            if (traceTimer) { clearTimeout(traceTimer); traceTimer = null; }
             status.textContent = 'Proof run could not be started. Is the server still running?';
           });
+        // The trace poll loop starts with the run and stops itself when
+        // the trace reports done/error (pollTrace schedules its own next
+        // tick only while the run is still going).
+        pollTrace();
       });
 
       fetch('/api/proof')

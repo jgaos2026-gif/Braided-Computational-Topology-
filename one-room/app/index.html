@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JGAOS2026-GIF One Room Control Room</title>
+  <title>Control Room — JGA Enterprises One Room</title>
   <meta
     name="description"
-    content="JGAOS2026-GIF local-first one room control room with proof controls, owner-gated decisions, observation, and quarantine."
+    content="JGA Enterprises local-first one room control room with proof controls, owner-gated decisions, observation, and quarantine."
   />
   <link rel="stylesheet" href="styles/control-room.css" />
+  <link rel="stylesheet" href="styles/jga-brand.css" />
 </head>
 <body>
 <div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
   <div class="stage-glow" aria-hidden="true"></div>
+<header class="jga-brand-bar">
+  <span class="jga-brand-mark" aria-hidden="true">&#9670;</span>
+  <span class="jga-brand-name">JGA ENTERPRISES</span>
+  <span class="jga-brand-dba">dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span class="jga-brand-scheme">BLACK + GOLD</span>
+</header>
   <main class="room-shell">
     <nav class="room-nav" aria-label="Rooms">
       <a href="/index.html" aria-current="page">Control</a>
@@ -22,7 +29,7 @@
     </nav>
     <header class="hero" aria-labelledby="room-title">
       <div>
-        <p class="eyebrow">JGAOS2026-GIF • One Room Runtime</p>
+        <p class="eyebrow">JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS &bull; One Room Runtime</p>
         <h1 id="room-title">Control Room with Proof Controls</h1>
         <p class="hero-copy">
           Elegance with Consequence: observe, decide, quarantine, and prove from one local command deck.
@@ -377,6 +384,11 @@
       <ol id="ledgerList" class="ledger-list"></ol>
     </section>
   </main>
+<footer class="jga-brand-footer">
+  <span><span class="jga-brand-mark" aria-hidden="true">&#9670;</span> JGA ENTERPRISES dba JAY&rsquo;S GRAPHIC ARTS</span>
+  <span>BLACK + GOLD</span>
+  <span>Local only &mdash; no external action from this room.</span>
+</footer>
 
   <script src="scripts/control-room-api.js"></script>
   <script src="scripts/control-room.js"></script>

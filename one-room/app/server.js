@@ -4,8 +4,12 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { execFile } = require('node:child_process');
-const { createSupabaseRepository } = require('./supabase');
+const { execFile, spawn } = require('node:child_process');
+const { createSupabaseRepository, isSupabaseUnreachable } = require('./supabase');
+// Spine (ledger of record) + immune system (detection/quarantine only).
+const spine = require('./spine');
+const { createImmune } = require('./immune');
+const immune = createImmune();
 const BRICK_CATALOG = [
   { id: 'BRICK_RETAIL_HUB', name: 'Retail Hub', business: 'Retail', color: '#f1c878', size: '12 x 12 m', capacity: '40 guests', rate: 180, description: 'Product launch floor with checkout pods and a guided welcome lane.' },
   { id: 'BRICK_EVENT_STAGE', name: 'Event Stage', business: 'Events', color: '#a8f0ce', size: '20 x 14 m', capacity: '120 guests', rate: 320, description: 'Reconfigurable stage, audience bowl, and sponsor display rails.' },
@@ -86,6 +90,12 @@ const BRICK2_DATA_INTEGRITY_SYSTEM = {
 };
 
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
+// Mirror timeout: a Supabase mirror attempt that hangs longer than this
+// is treated as a failed mirror (the local ledger is the record, so the
+// request still succeeds). Override for tests:
+// SUPABASE_MIRROR_TIMEOUT_MS=500. The underlying request may still land
+// afterwards; the next write's backfill dedupes by event id.
+const MIRROR_TIMEOUT_MS = Number(process.env.SUPABASE_MIRROR_TIMEOUT_MS || 10000);
 const DATA_DIR = path.join(__dirname, 'data');
 const DEFAULT_STORAGE_FILE = path.join(DATA_DIR, 'ledger.json');
 const EVIDENCE_DIR = process.env.EVIDENCE_DIR
@@ -97,6 +107,11 @@ const PROOF_SCRIPT = path.join(PROOF_DIR, 'proof.py');
 const PROOF_PRIOR_FILE = path.join(PROOF_DIR, 'prior', 'proof.json');
 const PROOF_LIVE_FILE = path.join(PROOF_DIR, 'proof.json');
 let proofRunInFlight = false;
+// Live trace of the current/last proof run: every stdout line proof.py
+// prints as it executes, with a server timestamp, in order. The Proof
+// Room polls GET /api/proof/run/trace while a run is in flight. Lines are
+// the real run output only — nothing is replayed or invented here.
+let proofTrace = { status: 'idle', startedAt: null, finishedAt: null, lines: [], result: null, error: null };
 const TOPOLOGY_FILE = path.join(DATA_DIR, 'jgaos_node_topology.json');
 const LOCK_FILE = path.join(DATA_DIR, 'ledger.json.lock');
 const STATIC_ROOT = __dirname;
@@ -462,21 +477,13 @@ function writeLedger(storageFile, ledger) {
   fs.writeFileSync(storageFile, JSON.stringify(ledger, null, 2));
 }
 
-function canonicalString(value) {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalString).join(',')}]`;
-  }
-
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalString(value[key])}`).join(',')}}`;
-  }
-
-  return JSON.stringify(value);
-}
-
+// Event hashing IS the spine (spine.js): the Python-canonical form
+// (sorted keys, ", " and ": " separators, raw UTF-8), proven to match the
+// Castle's canonical_hash byte for byte — see the cross-check in
+// VERIFICATION.md. Pre-spine events keep verifying through the spine's
+// legacy compact form (flagged legacy:true, never used for new events).
 function createEventHash(event) {
-  const hex = createHash('sha256').update(canonicalString(event)).digest('hex');
-  return `sha256:${hex}`;
+  return spine.createEventHash(event);
 }
 
 function readJsonIfExists(filePath) {
@@ -1122,28 +1129,146 @@ function createBrick2Scan(payload) {
   };
 }
 
-function createAdmission(action, details) {
-  const subject = canonicalString({
+// Re-hash every event in a ledger and re-check every prevHash link.
+// Delegates to the spine (spine.js) — the same check /api/braid/verify
+// and /api/spine/verify perform, reused here so admission CERTIFY earns
+// its verdict. Returns { ok, checked, brokenIndices, legacyCount, links }.
+function verifyLedgerChain(ledger) {
+  return spine.verifyLedgerChain(ledger);
+}
+
+// Escape markup at the storage boundary (red-team finding, Nov 24):
+// event fields are stored escaped, never verbatim, so a stored
+// "<script>..." can never execute if a room ever renders ledger details
+// as HTML. Rooms render via textContent today, so this is defence in
+// depth — the stored form is the escaped form.
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sha256Hex(text) {
+  return `sha256:${createHash('sha256').update(text).digest('hex')}`;
+}
+
+// X3 admission with REAL verification. Each pass re-runs its check against
+// live state; a check that cannot be verified reports pass:false ("NOT
+// VERIFIED") instead of passing. Output shape is unchanged for the pages
+// (rule / requiredPasses / passes[{name, pass, method, hash}] / trustedAfter)
+// plus a human-readable `detail` per pass and a top-level `allPassed`.
+//   VERIFY   — the canonical payload itself: action/details types and
+//              length limits, boundary constant, and a fresh SHA-256 of the
+//              exact canonical bytes (never a length label).
+//   VALIDATE — boundary is LOCAL_ONLY and the prevHash link re-checks: the
+//              previous event's hash is recomputed from its stored fields
+//              and must match both the stored hash and the prevHash this
+//              event will carry (GENESIS + empty ledger for the first event).
+//   CERTIFY  — the whole ledger chain the event joins is re-hashed link by
+//              link; any broken hash or link fails the pass. Without a
+//              ledger to check, the pass is NOT VERIFIED.
+function createAdmission(action, details, context = {}) {
+  const boundary = 'LOCAL_ONLY_NO_EXTERNAL_ACTION';
+  const subject = {
     roomVersion: 'JGAOS2026-GIF-ONE-ROOM-V1',
     action,
     details,
-    boundary: 'LOCAL_ONLY_NO_EXTERNAL_ACTION',
-  });
+    boundary,
+  };
+  const subjectText = spine.canonicalJson(subject);
+  const subjectHash = sha256Hex(subjectText);
+
+  const verifyOk =
+    typeof action === 'string' &&
+    action.trim().length > 0 &&
+    action.length <= 200 &&
+    typeof details === 'string' &&
+    details.length <= 4000 &&
+    subjectText.length > 0;
+  const verifyPass = {
+    name: 'VERIFY',
+    pass: verifyOk,
+    method: 'canonical_payload_rehashed',
+    hash: subjectHash,
+    detail: verifyOk
+      ? 'Canonical payload present, within limits, and SHA-256 recomputed from its exact bytes.'
+      : 'NOT VERIFIED: action must be a non-empty string (max 200 chars) and details a string (max 4000 chars).',
+  };
+
+  let validateOk = false;
+  let validateHash = 'none';
+  let validateDetail = '';
+  const previous = context.previous || null;
+  if (context.isGenesis) {
+    validateHash = 'GENESIS';
+    if (context.prevHash === 'GENESIS' && Array.isArray(context.ledger) && context.ledger.length === 0) {
+      validateOk = true;
+      validateDetail = 'Genesis event: prevHash GENESIS and the ledger is empty — no prior link to check.';
+    } else {
+      validateDetail = 'NOT VERIFIED: genesis requires prevHash GENESIS and an empty ledger.';
+    }
+  } else if (previous && typeof previous.hash === 'string' && context.prevHash) {
+    const { hash: _prevStoredHash, ...prevRest } = previous;
+    const recomputedPrevHash = createEventHash(prevRest);
+    // A pre-spine head carries the legacy compact hash; accept either
+    // form here, exactly as the spine chain verify does.
+    const legacyPrevHash = spine.legacyEventHash(prevRest);
+    validateHash = recomputedPrevHash;
+    if ((recomputedPrevHash === previous.hash || legacyPrevHash === previous.hash) && context.prevHash === previous.hash) {
+      validateOk = true;
+      validateDetail = 'Previous event hash recomputed from its stored fields and matches; prevHash link confirmed.';
+    } else {
+      validateDetail = 'NOT VERIFIED: previous event hash does not recompute, or the prevHash link does not match it.';
+    }
+  } else {
+    validateDetail = 'NOT VERIFIED: no previous event was supplied, so the prevHash link cannot be re-checked.';
+  }
+  const validatePass = {
+    name: 'VALIDATE',
+    pass: validateOk,
+    method: 'boundary_and_prev_link_rechecked',
+    hash: validateHash,
+    detail: validateDetail,
+  };
+
+  let certifyOk = false;
+  let certifyHash = 'none';
+  let certifyDetail = '';
+  if (Array.isArray(context.ledger)) {
+    const chain = verifyLedgerChain(context.ledger);
+    certifyHash = sha256Hex(context.ledger.map((event) => (event && event.hash) || '').join('|'));
+    if (chain.ok) {
+      certifyOk = true;
+      certifyDetail = `Ledger chain re-hashed link by link: ${chain.checked} event(s) checked, 0 broken.`;
+    } else {
+      certifyDetail = `NOT VERIFIED: ledger chain re-hash found ${chain.brokenIndices.length} broken link(s) at index ${chain.brokenIndices.join(', ')}.`;
+    }
+  } else {
+    certifyDetail = 'NOT VERIFIED: no ledger was supplied, so the chain cannot be re-hashed.';
+  }
+  const certifyPass = {
+    name: 'CERTIFY',
+    pass: certifyOk,
+    method: 'ledger_chain_rehashed',
+    hash: certifyHash,
+    detail: certifyDetail,
+  };
 
   return {
     rule: 'VERIFY_VALIDATE_CERTIFY_X3',
     requiredPasses: 3,
-    passes: [
-      { name: 'VERIFY', pass: true, method: 'canonical_payload_present', hash: `verify:${subject.length}` },
-      { name: 'VALIDATE', pass: true, method: 'local_boundary_confirmed', hash: 'validate:LOCAL_ONLY_NO_EXTERNAL_ACTION' },
-      { name: 'CERTIFY', pass: true, method: 'proof_chain_hash_required', hash: 'certify:SHA-256' },
-    ],
+    passes: [verifyPass, validatePass, certifyPass],
+    allPassed: verifyOk && validateOk && certifyOk,
     trustedAfter: 'VERIFY+VALIDATE+CERTIFY',
   };
 }
 
-function createGenesis() {
+function createGenesis(context = {}) {
   const createdAt = new Date().toISOString();
+  const details = 'JGAOS2026-GIF One Room initialized with backend proof controls.';
   const event = {
     id: 'JGAOS-GENESIS-0001',
     roomVersion: 'JGAOS2026-GIF-ONE-ROOM-V1',
@@ -1151,8 +1276,12 @@ function createGenesis() {
     actor: 'System',
     action: 'GENESIS',
     boundary: 'LOCAL_ONLY_NO_EXTERNAL_ACTION',
-    details: 'JGAOS2026-GIF One Room initialized with backend proof controls.',
-    admission: createAdmission('GENESIS', 'JGAOS2026-GIF One Room initialized with backend proof controls.'),
+    details,
+    admission: createAdmission('GENESIS', details, {
+      isGenesis: true,
+      prevHash: 'GENESIS',
+      ledger: Array.isArray(context.ledger) ? context.ledger : undefined,
+    }),
     prevHash: 'GENESIS',
   };
   event.hash = createEventHash(event);
@@ -1165,30 +1294,68 @@ function loadLedger(storageFile) {
     return ledger;
   }
 
-  const genesis = createGenesis();
+  const genesis = createGenesis({ ledger });
   writeLedger(storageFile, [genesis]);
   return [genesis];
 }
 
-function appendEvent(storageFile, action, details, actor) {
+function appendEvent(storageFile, action, details, actor, extraFields) {
   let lockFile = null;
   try {
     lockFile = acquireLock(storageFile);
     const ledger = loadLedger(storageFile);
+    // Immune quarantine, fail-closed: a broken chain refuses new appends
+    // until the ledger file is restored outside the server. Detection
+    // runs on every append so a tamper is caught here, not just on read.
+    const detection = immune.detect(ledger);
+    if (detection.quarantined) {
+      throw Object.assign(
+        new Error(`Ledger is quarantined: spine verify failed (${detection.brokenCount} broken link(s)) — restore the ledger file before appending`),
+        { code: 'LEDGER_QUARANTINED' }
+      );
+    }
     const previous = ledger[ledger.length - 1];
     const createdAt = new Date().toISOString();
+    // Escape markup at the storage boundary, BEFORE admission + hashing,
+    // so the admission covers exactly what is stored.
+    const safeAction = escapeHtml(action);
+    const safeDetails = escapeHtml(details || `${action} recorded by backend API.`);
+    const safeActor = escapeHtml(actor || 'Owner');
+    const admission = createAdmission(safeAction, safeDetails, {
+      previous,
+      prevHash: previous.hash,
+      ledger,
+    });
     const event = {
       id: `JGAOS-${createdAt.replace(/[-:.TZ]/g, '').slice(0, 14)}-${String(ledger.length + 1).padStart(4, '0')}`,
       roomVersion: 'JGAOS2026-GIF-ONE-ROOM-V1',
       createdAt,
-      actor: actor || 'Owner',
-      action,
+      actor: safeActor,
+      action: safeAction,
       boundary: 'LOCAL_ONLY_NO_EXTERNAL_ACTION',
-      details: details || `${action} recorded by backend API.`,
-      admission: createAdmission(action, details || `${action} recorded by backend API.`),
+      details: safeDetails,
+      admission,
       prevHash: previous.hash,
     };
+    // Optional attribution (AVA answers only): the caller supplies the
+    // object; no other extra fields are accepted, so nothing here can
+    // override the event's own id, hash, or prevHash.
+    if (extraFields && typeof extraFields.attribution === 'object' && extraFields.attribution !== null) {
+      event.attribution = extraFields.attribution;
+    }
     event.hash = createEventHash(event);
+    // Six-layer spine gate (spine.js, adapted from bct-reference gate.py):
+    // a refused layer means the event is never written.
+    const gate = spine.gateLedgerEvent(event, {
+      headHash: previous.hash,
+      knownIds: new Set(ledger.map((entry) => entry.id)),
+    });
+    if (!gate.ok) {
+      throw Object.assign(
+        new Error(`Spine gate refused append at layer ${gate.layer}: ${gate.reason}`),
+        { code: 'SPINE_GATE_REFUSED' }
+      );
+    }
     const nextLedger = [...ledger, event];
     writeLedger(storageFile, nextLedger);
     return { event, ledger: nextLedger };
@@ -1352,22 +1519,260 @@ const topology = {
   ],
 };
 
+// JSON body limits — an unbounded body could exhaust memory, so every POST
+// route reads through readJsonBody() and rejects oversized payloads with 413
+// instead of accumulating them forever.
+const MAX_JSON_BODY_BYTES = 1024 * 1024; // 1 MiB
+const MAX_EVENT_ACTION_CHARS = 200;
+const MAX_EVENT_DETAILS_CHARS = 4000;
+const MAX_EVENT_ACTOR_CHARS = 120;
+const MAX_AVA_MESSAGE_CHARS = 4000;
+const MAX_RENTAL_BUSINESS_TYPE_CHARS = 200;
+const MAX_RENTAL_EMAIL_CHARS = 254;
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    let settled = false;
+    let tooLarge = false;
+    req.on('data', (chunk) => {
+      if (settled) return;
+      if (tooLarge) return; // keep draining, but stop storing
+      body += chunk;
+      if (Buffer.byteLength(body, 'utf8') > MAX_JSON_BODY_BYTES) {
+        tooLarge = true;
+        body = '';
+      }
+    });
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      if (tooLarge) {
+        reject(Object.assign(new Error('request body too large'), { code: 'BODY_TOO_LARGE' }));
+        return;
+      }
+      if (!body) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(body));
+      } catch (_parseError) {
+        reject(Object.assign(new Error('invalid json body'), { code: 'INVALID_JSON' }));
+      }
+    });
+    req.on('error', (error) => {
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+    });
+  });
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function createServer(options = {}) {
   const storageFile = options.storageFile ? path.resolve(__dirname, options.storageFile) : DEFAULT_STORAGE_FILE;
   const supabase = options.supabaseRepository || createSupabaseRepository({ env: options.env, client: options.supabaseClient });
+  // Immune self-test runs once per process, in the background, on server
+  // start. It never blocks startup: until it finishes, /api/health
+  // reports it as "starting", then "ran" (64/64 expected) or "not-run"
+  // with the reason. See immune.js.
+  immune.startFabricSelfTest();
+
+  // --- Supabase mirror: which backend is actually serving -----------------
+  // servingState is the backend that served the most recent ledger read
+  // or write: 'supabase' | 'local-json' | null (null = configured but no
+  // ledger operation has served data yet; reachable/lastRead in the
+  // backend status say whether the probe has checked). Unconfigured
+  // servers can only serve local-json.
+  let servingState = supabase.status().configured ? null : 'local-json';
+
+  // Normalized backend status for /api/health and /api/backend-status:
+  // the repository's facts plus the serving state owned here. Never
+  // includes the Supabase URL or any key — the repository guarantees it,
+  // and this merge adds no secret-bearing field.
+  function backendStatus() {
+    const raw = supabase.status() || {};
+    return {
+      provider: raw.provider || 'local-json',
+      configured: Boolean(raw.configured),
+      missing: Array.isArray(raw.missing) ? raw.missing : [],
+      serviceRoleKeyServerOnly: true,
+      table: raw.table || 'proof_events',
+      serving: servingState,
+      reachable: raw.reachable ?? null,
+      lastWrite: raw.lastWrite ?? null,
+      lastRead: raw.lastRead ?? null,
+      mirrorBehind: Boolean(raw.mirrorBehind),
+      mirrorSynced: Boolean(raw.mirrorSynced),
+    };
+  }
+
+  // Mirror one already-gated local event to Supabase. Best-effort by
+  // design: the local ledger is the record, so a mirror failure never
+  // fails the request — it is reported in the returned status and in
+  // health (backend.lastWrite / mirrorBehind), and the next write
+  // backfills the missing events in ledger order first. Never throws.
+  async function mirrorLedgerEvent(event, localLedger, userId) {
+    if (!supabase.status().configured) {
+      return { mirrored: false, error: null, skipped: true };
+    }
+    const attempt = (async () => {
+      // Backfill first when the mirror is behind OR has never been
+      // synced (fresh/empty table): the mirror must hold the genesis
+      // and every earlier event, or a remote chain verify reports the
+      // first link broken. The ledger slice excludes the event being
+      // mirrored now — it is appended right after, never twice.
+      if (
+        (supabase.status().mirrorBehind || !supabase.status().mirrorSynced) &&
+        typeof supabase.backfill === 'function'
+      ) {
+        await supabase.backfill(localLedger.slice(0, -1));
+      }
+      await supabase.appendEvent(event, userId || null);
+      servingState = 'supabase';
+      return { mirrored: true, error: null };
+    })();
+    try {
+      const result = await Promise.race([
+        attempt,
+        new Promise((resolve) => setTimeout(
+          () => resolve({ mirrored: false, error: 'mirror timed out', timedOut: true }),
+          MIRROR_TIMEOUT_MS
+        )),
+      ]);
+      if (result.timedOut) {
+        // The attempt may still land afterwards; flag the mirror behind
+        // either way so the next write backfills and reconciles.
+        servingState = 'local-json';
+        if (typeof supabase.markMirrorBehind === 'function') {
+          supabase.markMirrorBehind('mirror timed out');
+        }
+        return result;
+      }
+      if (!result.mirrored) servingState = 'local-json';
+      return result;
+    } catch (error) {
+      // A late success after a timeout can still flip servingState back
+      // inside attempt(); the next operation reconciles the status.
+      servingState = 'local-json';
+      return { mirrored: false, error: String((error && error.message) || error).slice(0, 200) };
+    }
+  }
+
+  // Read the ledger from whichever backend is actually serving it.
+  // Supabase first when configured and the mirror is current; the local
+  // JSON ledger when Supabase is unreachable, unconfigured, behind, or
+  // returns an empty mirror (a fresh table has nothing yet — the local
+  // ledger is the record, so an empty room is never served while local
+  // events exist). Returns { ledger, source }.
+  async function readServingLedger(storageFile) {
+    if (
+      supabase.status().configured &&
+      !supabase.status().mirrorBehind &&
+      typeof supabase.listEvents === 'function'
+    ) {
+      try {
+        const remote = await supabase.listEvents();
+        if (Array.isArray(remote) && remote.length > 0) {
+          servingState = 'supabase';
+          return { ledger: remote, source: 'supabase' };
+        }
+      } catch (_error) {
+        // Fall through to the local ledger below.
+      }
+    }
+    servingState = 'local-json';
+    return { ledger: loadLedger(storageFile), source: 'local-json' };
+  }
+
+  // One background read at startup so /api/health reports the serving
+  // backend from the start instead of null. Never blocks startup.
+  readServingLedger(storageFile).catch(() => {});
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    // A malformed request target must be a 400, never a crash: without this
+    // try/catch, `new URL` throwing inside the async handler would become an
+    // unhandled rejection and take the server down.
+    let url;
+    try {
+      url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    } catch (_urlError) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'invalid request url' }));
+      return;
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/health') {
+      // Immune detection refreshes on the local ledger file (read-only:
+      // no genesis is created by a health check). When Supabase is the
+      // event store, this verdict covers the local ledger file only.
+      const localLedger = readLedger(storageFile);
+      const detection = immune.detect(localLedger);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, service: 'jgaos-control-room', uptime: process.uptime().toFixed(2), backend: supabase.status() }));
+      res.end(JSON.stringify({
+        ok: true,
+        service: 'jgaos-control-room',
+        uptime: process.uptime().toFixed(2),
+        backend: backendStatus(),
+        immune: immune.status(),
+        spine: {
+          source: 'local-ledger',
+          verdict: detection.state === 'healthy' ? 'intact' : (detection.state === 'no-ledger' ? 'no-ledger' : 'broken'),
+          eventCount: detection.eventCount,
+          brokenCount: detection.brokenCount,
+          quarantined: detection.quarantined,
+        },
+      }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/immune/status') {
+      const localLedger = readLedger(storageFile);
+      const detection = immune.detect(localLedger);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ...immune.status(), detection }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/spine/verify') {
+      try {
+        const { ledger, source } = await readServingLedger(storageFile);
+        if (!Array.isArray(ledger) || ledger.length === 0) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, legacyCount: 0, source, message: 'No backend ledger data reported yet.' }));
+          return;
+        }
+        const chain = verifyLedgerChain(ledger);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          verdict: chain.ok ? 'intact' : 'broken',
+          eventCount: chain.checked,
+          links: chain.links,
+          brokenCount: chain.brokenIndices.length,
+          legacyCount: chain.legacyCount,
+          source,
+        }));
+      } catch (_error) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, legacyCount: 0, source: servingState, error: 'Ledger could not be verified' }));
+      }
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/proof/run/trace') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ...proofTrace, lineCount: proofTrace.lines.length }));
       return;
     }
 
     if (req.method === 'GET' && url.pathname === '/api/backend-status') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(supabase.status()));
+      res.end(JSON.stringify(backendStatus()));
       return;
     }
 
@@ -1401,24 +1806,32 @@ function createServer(options = {}) {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/brick2-scan') {
-      let body = '';
-      req.on('data', (chunk) => { body += chunk; });
-      req.on('end', () => {
-        try {
-          const payload = body ? JSON.parse(body) : {};
-          const hasLocation = ['state', 'county', 'town', 'zip'].some((field) => cleanText(payload[field], '', 90));
-          if (!hasLocation || !cleanText(payload.businessName, '', 120)) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'businessName and at least one state/county/town/zip field are required' }));
-            return;
-          }
-          res.writeHead(201, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(createBrick2Scan(payload)));
-        } catch (_error) {
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid Brick 2 scan request' }));
+        return;
+      }
+      if (!isPlainObject(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid Brick 2 scan request' }));
+        return;
+      }
+      try {
+        const hasLocation = ['state', 'county', 'town', 'zip'].some((field) => cleanText(payload[field], '', 90));
+        if (!hasLocation || !cleanText(payload.businessName, '', 120)) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'invalid Brick 2 scan request' }));
+          res.end(JSON.stringify({ error: 'businessName and at least one state/county/town/zip field are required' }));
+          return;
         }
-      });
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(createBrick2Scan(payload)));
+      } catch (_error) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid Brick 2 scan request' }));
+      }
       return;
     }
 
@@ -1467,12 +1880,12 @@ function createServer(options = {}) {
 
     if (req.method === 'GET' && url.pathname === '/api/events') {
       try {
-        const ledger = supabase.status().configured ? await supabase.listEvents() : loadLedger(storageFile);
+        const { ledger, source } = await readServingLedger(storageFile);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ledger }));
+        res.end(JSON.stringify({ ledger, source }));
       } catch (_error) {
         res.writeHead(503, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Supabase event store unavailable' }));
+        res.end(JSON.stringify({ error: 'Ledger event store unavailable', source: servingState }));
       }
       return;
     }
@@ -1539,79 +1952,130 @@ function createServer(options = {}) {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/events') {
-      let body = '';
-      req.on('data', (chunk) => {
-        body += chunk;
-      });
-      req.on('end', async () => {
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid json body' }));
+        return;
+      }
+      if (!isPlainObject(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid json body' }));
+        return;
+      }
+      const { action, details, actor } = payload;
+      // Reject missing/wrong-typed/oversized fields with 400 — arrays or
+      // objects where strings belong are never stored, and nothing here can
+      // crash the server.
+      if (
+        typeof action !== 'string' || !action.trim() || action.length > MAX_EVENT_ACTION_CHARS ||
+        (details !== undefined && (typeof details !== 'string' || details.length > MAX_EVENT_DETAILS_CHARS)) ||
+        (actor !== undefined && (typeof actor !== 'string' || actor.length > MAX_EVENT_ACTOR_CHARS))
+      ) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'action is required (string, max 200 chars); details (max 4000 chars) and actor (max 120 chars) must be strings' }));
+        return;
+      }
+      try {
+        const authorization = req.headers.authorization || '';
+        const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+        // getUser throws on an invalid/expired token; that is an
+        // authentication failure (401), not a ledger failure — without
+        // this catch it fell into the generic handler below as a 409.
+        // A TRANSPORT failure is different: when Supabase cannot be
+        // reached at all, the auth check cannot run, and the local
+        // write still proceeds (the mirror reports the outage) instead
+        // of refusing writes while the cloud is down. An auth
+        // rejection (AuthApiError, status 401) never takes this path.
+        let user = null;
+        let authUnreachable = false;
         try {
-          const payload = body ? JSON.parse(body) : {};
-          const { action, details, actor } = payload;
-          if (!action) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'action is required' }));
-            return;
-          }
-
-          try {
-            const authorization = req.headers.authorization || '';
-            const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-            const user = supabase.status().configured ? await supabase.getUser(accessToken) : null;
-            if (supabase.status().configured && !user) {
-              res.writeHead(401, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'valid Supabase bearer token is required' }));
-              return;
-            }
-            const { event, ledger } = appendEvent(storageFile, action, details, actor);
-            if (supabase.status().configured) await supabase.appendEvent(event, user.id);
-            if (!event || !ledger) {
-              throw new Error('Failed to append event or retrieve ledger');
-            }
-            res.writeHead(201, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ...event, ledger }));
-          } catch (lockError) {
-            res.writeHead(409, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Ledger is locked or unavailable' }));
-          }
-        } catch (parseError) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'invalid json body' }));
+          user = supabase.status().configured ? await supabase.getUser(accessToken) : null;
+        } catch (authError) {
+          authUnreachable = isSupabaseUnreachable(authError);
+          user = null;
         }
-      });
+        if (supabase.status().configured && !user && !authUnreachable) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'valid Supabase bearer token is required' }));
+          return;
+        }
+        const { event, ledger } = appendEvent(storageFile, action, details, actor);
+        if (!event || !ledger) {
+          throw new Error('Failed to append event or retrieve ledger');
+        }
+        // Mirror to Supabase best-effort: the local write above is the
+        // record, so a mirror failure still returns 201 with the local
+        // event — the mirror status says so honestly instead of the old
+        // 409 'Ledger is locked or unavailable'.
+        const mirror = await mirrorLedgerEvent(event, ledger, user ? user.id : null);
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ...event, ledger, supabase: mirror, supabaseAuthUnreachable: authUnreachable }));
+      } catch (error) {
+        if (error && error.code === 'LEDGER_QUARANTINED') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: error.message }));
+          return;
+        }
+        if (error && error.code === 'SPINE_GATE_REFUSED') {
+          res.writeHead(422, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: error.message }));
+          return;
+        }
+        res.writeHead(409, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Ledger is locked or unavailable' }));
+      }
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/api/rentals') {
-      let body = '';
-      req.on('data', (chunk) => { body += chunk; });
-      req.on('end', async () => {
-        try {
-          const payload = body ? JSON.parse(body) : {};
-          const brick = BRICK_CATALOG.find((item) => item.id === payload.brickId);
-          const requestedDays = Number(payload.requestedDays);
-          const validEmail = typeof payload.contactEmail === 'string' && /^\S+@\S+\.\S+$/.test(payload.contactEmail);
-          if (!brick || !Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 365 || typeof payload.businessType !== 'string' || !payload.businessType.trim() || !validEmail) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'brickId, businessType, contactEmail, and requestedDays are required' }));
-            return;
-          }
-          const authorization = req.headers.authorization || '';
-          const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-          const user = supabase.status().configured ? await supabase.getUser(accessToken) : null;
-          if (supabase.status().configured && !user) {
-            res.writeHead(401, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'valid Supabase bearer token is required' }));
-            return;
-          }
-          const request = { brick_id: brick.id, business_type: payload.businessType.trim(), requested_days: requestedDays, contact_email: payload.contactEmail.trim(), status: 'requested' };
-          const rental = supabase.status().configured ? await supabase.createRentalRequest(request, user.id) : { id: `LOCAL-RENTAL-${Date.now()}`, ...request };
-          res.writeHead(201, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ rental, brick }));
-        } catch (_error) {
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid rental request' }));
+        return;
+      }
+      if (!isPlainObject(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid rental request' }));
+        return;
+      }
+      try {
+        const brick = BRICK_CATALOG.find((item) => item.id === payload.brickId);
+        const requestedDays = Number(payload.requestedDays);
+        const validEmail = typeof payload.contactEmail === 'string' && payload.contactEmail.length <= MAX_RENTAL_EMAIL_CHARS && /^\S+@\S+\.\S+$/.test(payload.contactEmail);
+        if (!brick || !Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 365 || typeof payload.businessType !== 'string' || !payload.businessType.trim() || payload.businessType.length > MAX_RENTAL_BUSINESS_TYPE_CHARS || !validEmail) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'invalid rental request' }));
+          res.end(JSON.stringify({ error: 'brickId, businessType, contactEmail, and requestedDays are required' }));
+          return;
         }
-      });
+        const authorization = req.headers.authorization || '';
+        const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+        // getUser throws on an invalid/expired token; that is an
+        // authentication failure (401), not a bad rental request.
+        let user = null;
+        try {
+          user = supabase.status().configured ? await supabase.getUser(accessToken) : null;
+        } catch (_authError) {
+          user = null;
+        }
+        if (supabase.status().configured && !user) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'valid Supabase bearer token is required' }));
+          return;
+        }
+        const request = { brick_id: brick.id, business_type: payload.businessType.trim(), requested_days: requestedDays, contact_email: payload.contactEmail.trim(), status: 'requested' };
+        const rental = supabase.status().configured ? await supabase.createRentalRequest(request, user.id) : { id: `LOCAL-RENTAL-${Date.now()}`, ...request };
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ rental, brick }));
+      } catch (_error) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid rental request' }));
+      }
       return;
     }
 
@@ -1700,6 +2164,22 @@ function createServer(options = {}) {
     if (req.method === 'POST' && url.pathname === '/api/proof/run') {
       // Runs proof.py for real on this machine and reports what it did.
       // One run at a time; a second request gets 409, not a queue.
+      // The body is read and validated FIRST (red-team finding, Nov 24):
+      // malformed JSON gets 400 and the proof never runs on a bad body.
+      // proof.py takes no parameters — a non-object body is also 400.
+      let proofBody;
+      try {
+        proofBody = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid json body' }));
+        return;
+      }
+      if (!isPlainObject(proofBody)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'proof run takes no parameters: send an empty object body' }));
+        return;
+      }
       if (proofRunInFlight) {
         res.writeHead(409, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, error: 'A proof run is already in progress' }));
@@ -1711,40 +2191,105 @@ function createServer(options = {}) {
         return;
       }
       proofRunInFlight = true;
+      proofTrace = { status: 'running', startedAt: new Date().toISOString(), finishedAt: null, lines: [], result: null, error: null };
       const isWindows = process.platform === 'win32';
       const command = isWindows ? 'py' : 'python3';
-      const args = isWindows ? ['-3', PROOF_SCRIPT] : [PROOF_SCRIPT];
-      execFile(command, args, { cwd: PROOF_DIR, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout, stderr) => {
+      // -u = unbuffered: proof.py already flushes every line, and -u makes
+      // the stream live even if a future edit drops a flush. The trace is
+      // built from these stdout lines as they arrive (spawn, not execFile,
+      // so lines stream instead of arriving only at the end).
+      const args = isWindows ? ['-3', '-u', PROOF_SCRIPT] : ['-u', PROOF_SCRIPT];
+      const child = spawn(command, args, { cwd: PROOF_DIR, timeout: 120000 });
+      let stdoutTail = '';
+      let stderrTail = '';
+      let stdoutBuffer = '';
+      let responded = false;
+      let timedOut = false;
+      const runTimer = setTimeout(() => {
+        timedOut = true;
+        try { child.kill(); } catch (_killError) { /* already finished */ }
+      }, 120000);
+      const finishRun = async (exitCode, spawnError) => {
+        if (responded) return;
+        responded = true;
+        clearTimeout(runTimer);
         proofRunInFlight = false;
-        const exitCode = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
         let result = null;
         try {
           result = JSON.parse(fs.readFileSync(PROOF_LIVE_FILE, 'utf8'));
         } catch (_readError) {
           result = null;
         }
+        // The proof result is evidence: record it in the local ledger
+        // (the record) and mirror it to Supabase when configured. The
+        // old code recorded nothing at all when Supabase was configured.
         let ledgerRecorded = false;
-        if (result && !supabase.status().configured) {
+        let supabaseMirrored = null;
+        if (result) {
           try {
-            appendEvent(storageFile, 'PROOF_TEST_RUN',
+            const { event, ledger } = appendEvent(storageFile, 'PROOF_TEST_RUN',
               `Test Room proof ${result.overall} ${result.passed}/${result.total} on this machine.`,
               'Owner');
             ledgerRecorded = true;
+            if (supabase.status().configured) {
+              try {
+                const mirror = await mirrorLedgerEvent(event, ledger, null);
+                supabaseMirrored = mirror.mirrored;
+              } catch (_mirrorError) {
+                supabaseMirrored = false;
+              }
+            }
           } catch (_ledgerError) {
             ledgerRecorded = false;
+            supabaseMirrored = false;
           }
         }
+        const ok = exitCode === 0 && result != null;
+        proofTrace = {
+          ...proofTrace,
+          status: ok ? 'done' : 'error',
+          finishedAt: new Date().toISOString(),
+          result,
+          error: spawnError ? String(spawnError.message || spawnError) : (ok ? null : 'proof run did not produce a result'),
+        };
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
-          ok: exitCode === 0 && result != null,
+          ok,
           exitCode,
-          timedOut: Boolean(error && error.killed),
-          error: error && !result ? String(error.message || error) : null,
-          stderrTail: stderr ? String(stderr).slice(-2000) : '',
-          stdoutTail: stdout ? String(stdout).slice(-2000) : '',
+          timedOut,
+          error: spawnError && !result ? String(spawnError.message || spawnError) : null,
+          stderrTail: stderrTail ? String(stderrTail).slice(-2000) : '',
+          stdoutTail: stdoutTail ? String(stdoutTail).slice(-2000) : '',
           ledgerRecorded,
+          supabaseMirrored,
           result,
         }));
+      };
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        stdoutTail += chunk;
+        stdoutBuffer += chunk;
+        let newlineIndex = stdoutBuffer.indexOf('\n');
+        while (newlineIndex !== -1) {
+          const line = stdoutBuffer.slice(0, newlineIndex).replace(/\r$/, '');
+          stdoutBuffer = stdoutBuffer.slice(newlineIndex + 1);
+          if (line.length > 0) {
+            proofTrace.lines.push({ t: new Date().toISOString(), text: line });
+          }
+          newlineIndex = stdoutBuffer.indexOf('\n');
+        }
+      });
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk) => {
+        stderrTail += chunk;
+      });
+      child.on('error', (spawnError) => finishRun(1, spawnError));
+      child.on('close', (exitCode) => {
+        if (stdoutBuffer.length > 0) {
+          proofTrace.lines.push({ t: new Date().toISOString(), text: stdoutBuffer.replace(/\r$/, '') });
+          stdoutBuffer = '';
+        }
+        finishRun(typeof exitCode === 'number' ? exitCode : 1, null);
       });
       return;
     }
@@ -1792,10 +2337,10 @@ function createServer(options = {}) {
 
     if (req.method === 'GET' && url.pathname === '/api/braid') {
       try {
-        const ledger = supabase.status().configured ? await supabase.listEvents() : loadLedger(storageFile);
+        const { ledger, source } = await readServingLedger(storageFile);
         if (!Array.isArray(ledger) || ledger.length === 0) {
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ available: false, events: [], message: 'No backend ledger data reported yet.' }));
+          res.end(JSON.stringify({ available: false, events: [], source, message: 'No backend ledger data reported yet.' }));
           return;
         }
         const events = ledger.map((event) => ({
@@ -1808,42 +2353,37 @@ function createServer(options = {}) {
           prevHash: event.prevHash,
         }));
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ available: true, eventCount: events.length, events }));
+        res.end(JSON.stringify({ available: true, eventCount: events.length, events, source }));
       } catch (_error) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ available: false, events: [], message: 'No backend ledger data reported yet.' }));
+        res.end(JSON.stringify({ available: false, events: [], source: servingState, message: 'No backend ledger data reported yet.' }));
       }
       return;
     }
 
     if (req.method === 'GET' && url.pathname === '/api/braid/verify') {
       try {
-        const ledger = supabase.status().configured ? await supabase.listEvents() : loadLedger(storageFile);
+        const { ledger, source } = await readServingLedger(storageFile);
         if (!Array.isArray(ledger) || ledger.length === 0) {
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, message: 'No backend ledger data reported yet.' }));
+          res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, legacyCount: 0, source, message: 'No backend ledger data reported yet.' }));
           return;
         }
-        const links = ledger.map((event, index) => {
-          const { hash, ...rest } = event;
-          const expectedHash = createEventHash(rest);
-          const hashOk = Boolean(event.hash) && expectedHash === event.hash;
-          const linkOk = index === 0
-            ? (event.prevHash === 'GENESIS' || event.prevHash == null)
-            : event.prevHash === ledger[index - 1].hash;
-          return { index, id: event.id, hashOk, linkOk, ok: hashOk && linkOk };
-        });
-        const brokenCount = links.filter((link) => !link.ok).length;
+        // The spine verifies the chain (spine.js); links flagged legacy
+        // are pre-spine events whose hash is the old compact form.
+        const chain = verifyLedgerChain(ledger);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
-          verdict: brokenCount === 0 ? 'intact' : 'broken',
-          eventCount: ledger.length,
-          links,
-          brokenCount,
+          verdict: chain.ok ? 'intact' : 'broken',
+          eventCount: chain.checked,
+          links: chain.links,
+          brokenCount: chain.brokenIndices.length,
+          legacyCount: chain.legacyCount,
+          source,
         }));
       } catch (_error) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, error: 'Ledger could not be verified' }));
+        res.end(JSON.stringify({ verdict: 'broken', eventCount: 0, links: [], brokenCount: 0, legacyCount: 0, source: servingState, error: 'Ledger could not be verified' }));
       }
       return;
     }
@@ -1857,78 +2397,171 @@ function createServer(options = {}) {
         available = false;
       }
       const gemini = Boolean(process.env.GEMINI_API_KEY);
+      // Booleans only — no key material, no fingerprint, nothing that
+      // could identify the key value. The AVA identity key is loaded
+      // from AVA_IDENTITY_KEY in .env; see .env.example.
+      const identityKeyLoaded = Boolean(process.env.AVA_IDENTITY_KEY);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ available, gemini, mode: gemini ? 'gemini' : 'local' }));
+      res.end(JSON.stringify({ available, gemini, identityKeyLoaded, mode: gemini ? 'gemini' : 'local' }));
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/api/ava') {
-      let body = '';
-      req.on('data', (chunk) => { body += chunk; });
-      req.on('end', async () => {
-        try {
-          const payload = body ? JSON.parse(body) : {};
-          const message = typeof payload.message === 'string' ? payload.message.trim() : '';
-          if (!message) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'message is required', grounded: false }));
-            return;
-          }
-          let answerAva;
-          try {
-            ({ answerAva } = require('./ava'));
-          } catch (_error) {
-            res.writeHead(503, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'AVA module not installed yet', grounded: false }));
-            return;
-          }
-          if (typeof answerAva !== 'function') {
-            res.writeHead(503, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'AVA module not installed yet', grounded: false }));
-            return;
-          }
-          try {
-            const result = await answerAva(message, {
-              geminiKey: process.env.GEMINI_API_KEY,
-              model: 'gemini-3.5-flash',
-            });
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(result));
-          } catch (_error) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'AVA module failed', grounded: false }));
-          }
-        } catch (_error) {
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid json body', grounded: false }));
+        return;
+      }
+      if (!isPlainObject(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid json body', grounded: false }));
+        return;
+      }
+      try {
+        const message = typeof payload.message === 'string' ? payload.message.trim() : '';
+        if (!message) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'invalid json body', grounded: false }));
+          res.end(JSON.stringify({ error: 'message is required', grounded: false }));
+          return;
         }
-      });
+        if (message.length > MAX_AVA_MESSAGE_CHARS) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'message is too long (max 4000 characters)', grounded: false }));
+          return;
+        }
+        let answerAva;
+        try {
+          ({ answerAva } = require('./ava'));
+        } catch (_error) {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'AVA module not installed yet', grounded: false }));
+          return;
+        }
+        if (typeof answerAva !== 'function') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'AVA module not installed yet', grounded: false }));
+          return;
+        }
+        try {
+          const result = await answerAva(message, {
+            geminiKey: process.env.GEMINI_API_KEY,
+            model: 'gemini-3.5-flash',
+          });
+          // Every AVA answer — grounded, Gemini-grounded, or refusal —
+          // is recorded as a hash-chained ledger event under the AVA
+          // identity, through the spine gate. The answer is returned
+          // even if recording fails; the spine block says so honestly
+          // instead of pretending it was recorded.
+          const identityKeyLoaded = Boolean(process.env.AVA_IDENTITY_KEY);
+          const answerText = typeof result.answer === 'string' ? result.answer : '';
+          const recordDetails =
+            `Q: ${message.slice(0, 400)} | A: ${answerText.slice(0, 1000)} | ` +
+            `citation: ${result.citation || 'none'} | source: ${result.source || 'unknown'} | ` +
+            `refusal: ${result.refusal === true}`;
+          let spineRecord = { recorded: false, eventId: null, reason: null, supabase: { mirrored: false, error: null } };
+          try {
+            const { event, ledger } = appendEvent(storageFile, 'AVA_ANSWER', recordDetails, 'AVA', {
+              attribution: {
+                identity: 'AVA',
+                identityKeyLoaded,
+                fingerprint: spine.fingerprintIdentityKey(process.env.AVA_IDENTITY_KEY),
+              },
+            });
+            const mirror = await mirrorLedgerEvent(event, ledger, null);
+            spineRecord = { recorded: true, eventId: event.id, reason: null, supabase: mirror };
+          } catch (recordError) {
+            spineRecord = { recorded: false, eventId: null, reason: String((recordError && recordError.message) || recordError).slice(0, 300), supabase: { mirrored: false, error: null } };
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ...result, spine: spineRecord }));
+        } catch (_error) {
+          res.writeHead(502, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'AVA module failed', grounded: false }));
+        }
+      } catch (_error) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid json body', grounded: false }));
+      }
       return;
     }
 
     if (req.method === 'GET') {
       const normalizedPath = url.pathname === '/' ? '/index.html' : url.pathname;
-      const filePath = path.join(STATIC_ROOT, normalizedPath);
-      
+      // URL-decode first: an encoded traversal (%2e%2e%2f, %252e, ...) must be
+      // caught by the same containment check as a plain one.
+      let decodedPath;
+      try {
+        decodedPath = decodeURIComponent(normalizedPath);
+      } catch (_decodeError) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid path' }));
+        return;
+      }
+      const filePath = path.join(STATIC_ROOT, decodedPath);
+
       // Resolve both paths to absolute, normalized form to prevent traversal attacks
       const resolvedStatic = path.resolve(STATIC_ROOT);
       const resolvedFile = path.resolve(filePath);
-      
-      // Check that resolved file is within the static root
-      if (resolvedFile.startsWith(resolvedStatic) && fs.existsSync(resolvedFile) && fs.statSync(resolvedFile).isFile()) {
-        const ext = path.extname(resolvedFile);
-        const base = path.basename(resolvedFile);
-        // Never serve code, scripts, or env files over HTTP — rooms and
-        // evidence only. (The proof runner reads them from disk, not the web.)
-        if (ext === '.py' || ext === '.ps1' || ext === '.sqlite3' || base.startsWith('.env')) {
+
+      // Containment check, separator-aware: a sibling such as /app2 must not
+      // pass as being inside /app.
+      const insideRoot = (candidate, root) =>
+        candidate === root || candidate.startsWith(`${root}${path.sep}`);
+      if (!insideRoot(resolvedFile, resolvedStatic)) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
+        return;
+      }
+      // Symlink escape: the real path must also stay inside the app root.
+      let realStatic;
+      let realFile;
+      try {
+        realStatic = fs.realpathSync(resolvedStatic);
+        realFile = fs.realpathSync(resolvedFile);
+        if (!insideRoot(realFile, realStatic)) {
           res.writeHead(404, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'not found' }));
           return;
         }
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-        res.end(fs.readFileSync(resolvedFile));
+      } catch (_realpathError) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
         return;
       }
+      if (!fs.existsSync(realFile) || !fs.statSync(realFile).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
+        return;
+      }
+      const ext = path.extname(realFile);
+      const base = path.basename(realFile);
+      const relative = path.relative(realStatic, realFile);
+      const firstSegment = relative.split(path.sep)[0];
+      // Never serve code, scripts, env files, backend source, or the local
+      // data store over HTTP — rooms and evidence only. (The proof runner
+      // reads them from disk, not the web.)
+      if (
+        ext === '.py' || ext === '.ps1' || ext === '.sqlite3' ||
+        base.startsWith('.') ||
+        base === 'server.js' || base === 'supabase.js' || base === 'ava.js' ||
+        base === 'spine.js' || base === 'immune.js' ||
+        firstSegment === 'data' || firstSegment === 'node_modules' || firstSegment === 'supabase'
+      ) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
+        return;
+      }
+      try {
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        res.end(fs.readFileSync(realFile));
+      } catch (_readError) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'could not read file' }));
+      }
+      return;
     }
 
     res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -1979,6 +2612,20 @@ function createServer(options = {}) {
 
 if (require.main === module) {
   const server = createServer();
+  // Refuse to start a second server on the same port: if another One Room
+  // server is already listening, log a clear message and exit non-zero
+  // instead of silently sharing the port or killing the other server.
+  server.on('error', (error) => {
+    if (error && error.code === 'EADDRINUSE') {
+      console.error(
+        `One Room server could not start: port ${DEFAULT_PORT} is already in use — another server is already running there. ` +
+          'Refusing to start a second server. Stop the running server first (Stop-JGAOneRoom.ps1) and try again.'
+      );
+    } else {
+      console.error(`One Room server failed to start: ${error && error.message ? error.message : String(error)}`);
+    }
+    process.exit(1);
+  });
   server.listen(DEFAULT_PORT, () => {
     console.log(`JGAOS control room backend listening on http://127.0.0.1:${DEFAULT_PORT}`);
   });
