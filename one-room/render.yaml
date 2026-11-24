@@ -1,0 +1,25 @@
+# render.yaml — JGA One Room (cloud mirror) on Render.
+# Blueprint for the public demo mirror of the HP One Room system.
+# The HP copy is the record; this service is a separate, genesis-only ledger.
+# Render reads blueprints from the REPO ROOT. If this file lives at
+# one-room/render.yaml, either create the service from the Render dashboard
+# (see CLOUD-README.md — the supported path) or move this file to the repo
+# root. Do not edit the service name: jga-one-room.
+services:
+  - type: web
+    name: jga-one-room
+    env: node
+    plan: free
+    rootDir: one-room/app
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+    # PORT is set by Render automatically; server.js reads process.env.PORT.
+    # No secrets are set here. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are
+    # intentionally UNSET: the mirror runs the local-JSON backend, and AVA
+    # answers from the local grounded module. GEMINI_API_KEY is unset:
+    # live Gemini is HP-only until keys are entered on the HP.
