@@ -201,7 +201,12 @@ $bctOpened = $false
 $bctInstaller = Join-Path $ScriptDir 'bct-computer\Install-BCTComputer-HP.ps1'
 if (Test-Path $bctInstaller) {
   Confirm-Step "Install the BCT Computer now (venv, 73-test suite, desktop room shortcuts, BCT Rooms Console, proof test as verification)?"
-  & $bctInstaller
+  # Run the BCT installer in its own powershell.exe process (not & in this
+  # session): with $ErrorActionPreference = 'Stop', a failure inside the
+  # child would otherwise kill this installer too, and the WARNING branch
+  # below would never run. As a separate process, a child failure is just
+  # a non-zero $LASTEXITCODE, which the branch below handles.
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$bctInstaller"
   if ($LASTEXITCODE -ne 0) {
     Write-Log "WARNING: BCT Computer install exited $LASTEXITCODE. The One Room app is still installed; see Install-BCTComputer-HP.log for what happened."
   } else {
