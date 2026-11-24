@@ -1,0 +1,17 @@
+{
+  "name": "jgaos2026-gif-control-room",
+  "version": "1.0.0",
+  "description": "Node-based backend for the JGAOS2026-GIF control room topology and proof ledger",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/backend.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
+    "dotenv": "^17.4.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

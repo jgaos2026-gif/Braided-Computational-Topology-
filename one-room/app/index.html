@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JGAOS2026-GIF One Room Control Room</title>
+  <meta
+    name="description"
+    content="JGAOS2026-GIF local-first one room control room with proof controls, owner-gated decisions, observation, and quarantine."
+  />
+  <link rel="stylesheet" href="styles/control-room.css" />
+</head>
+<body>
+<div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
+  <div class="stage-glow" aria-hidden="true"></div>
+  <main class="room-shell">
+    <nav class="room-nav" aria-label="Rooms">
+      <a href="/index.html" aria-current="page">Control</a>
+      <a href="/proof.html">Proof</a>
+      <a href="/braid.html">Braid</a>
+      <a href="/bct-rooms.html">BCT Rooms</a>
+    </nav>
+    <header class="hero" aria-labelledby="room-title">
+      <div>
+        <p class="eyebrow">JGAOS2026-GIF • One Room Runtime</p>
+        <h1 id="room-title">Control Room with Proof Controls</h1>
+        <p class="hero-copy">
+          Elegance with Consequence: observe, decide, quarantine, and prove from one local command deck.
+        </p>
+      </div>
+      <section class="boundary-card" aria-label="Local boundary">
+        <span class="signal-dot" aria-hidden="true"></span>
+        <div>
+          <strong>T800 External Action Lock</strong>
+          <p>No hack-back, payment, SMS, email, banking, deployment, or connector action from this room.</p>
+        </div>
+      </section>
+    </header>
+
+    <section class="status-grid" aria-label="Room status">
+      <article class="status-card">
+        <span class="card-kicker">Owner Gate</span>
+        <strong id="ownerState">Waiting</strong>
+        <p>Owner intent must be recorded before any local decision is treated as approved evidence.</p>
+      </article>
+      <article class="status-card">
+        <span class="card-kicker">Proof Spine</span>
+        <strong id="proofState">Checking</strong>
+        <p>Hash-linked local ledger requires Verify → Validate → Certify, three passes, before data is trusted.</p>
+      </article>
+      <article class="status-card">
+        <span class="card-kicker">COROLL Observation</span>
+        <strong id="observationState">Listening</strong>
+        <p>Control-Orbit Real-time Observation Loop Layer records pulses and anomalies.</p>
+      </article>
+      <article class="status-card danger">
+        <span class="card-kicker">Connector Boundary</span>
+        <strong>Locked</strong>
+        <p>All external connectors are treated as not configured until owner-approved and verified.</p>
+      </article>
+      <article class="status-card">
+        <span class="card-kicker">Unity Surface</span>
+        <strong id="unityState">Connecting</strong>
+        <p><span id="subsystemCount">0/0</span> rooms wired through the local OASIS unity switchboard.</p>
+      </article>
+    </section>
+
+    <section class="finish-strip" aria-label="OASIS finish packet">
+      <div>
+        <p class="eyebrow">OASIS Finish Packet</p>
+        <h2>Local room sealed for owner review</h2>
+      </div>
+      <dl class="finish-metrics">
+        <div>
+          <dt>Finish State</dt>
+          <dd id="finishState">Checking</dd>
+        </div>
+        <div>
+          <dt>Status Evidence</dt>
+          <dd id="finishProof">0/0 reported</dd>
+        </div>
+        <div>
+          <dt>Programs</dt>
+          <dd id="finishPrograms">0/0 present</dd>
+        </div>
+        <div>
+          <dt>Boundary</dt>
+          <dd id="finishBoundary">Local lock</dd>
+        </div>
+      </dl>
+      <button class="room-button primary finish-action" data-action="OASIS_FINISH_PACKET">Seal Finish Packet</button>
+    </section>
+
+    <section class="brick-section" aria-labelledby="brick-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Clip Brick One</p>
+          <h2 id="brick-title">JGA full local control clip</h2>
+        </div>
+        <p class="small-boundary">
+          Brick One is clipped as local evidence only: owner gate, shift reports, intake, proof registry, and connector lock.
+        </p>
+      </div>
+      <dl class="brick-metrics">
+        <div>
+          <dt>Clip State</dt>
+          <dd id="brickClipState">Checking</dd>
+        </div>
+        <div>
+          <dt>Shifts</dt>
+          <dd id="brickShiftCount">0</dd>
+        </div>
+        <div>
+          <dt>Intake</dt>
+          <dd id="brickIntakeCount">0</dd>
+        </div>
+        <div>
+          <dt>Proof</dt>
+          <dd id="brickProofCount">0</dd>
+        </div>
+        <div>
+          <dt>Live Connectors</dt>
+          <dd id="brickConnectorCount">0</dd>
+        </div>
+      </dl>
+      <div id="brickSurfaceGrid" class="surface-grid" aria-live="polite"></div>
+      <button class="room-button primary brick-action" data-action="BRICK_ONE_CLIP">Record Brick One Clip</button>
+    </section>
+
+    <section class="brick-section" aria-labelledby="brick2-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Brick 2 Data Integrity</p>
+          <h2 id="brick2-title">Stitch Brick leasing in tiers</h2>
+        </div>
+        <p class="small-boundary">
+          Brick 2 keeps Brick 1 discipline: owner gate, X3 proof, local download or USB lease packet, no automatic calling, charge, delivery, or connector action.
+        </p>
+      </div>
+      <dl class="brick-metrics">
+        <div>
+          <dt>Lease Model</dt>
+          <dd>Tiered</dd>
+        </div>
+        <div>
+          <dt>Delivery</dt>
+          <dd>USB / Download</dd>
+        </div>
+        <div>
+          <dt>Lead Prep</dt>
+          <dd>State County Town ZIP</dd>
+        </div>
+        <div>
+          <dt>Calls</dt>
+          <dd>Script Only</dd>
+        </div>
+        <div>
+          <dt>Gate</dt>
+          <dd>Owner Review</dd>
+        </div>
+      </dl>
+      <div class="utility-row">
+        <a class="room-button primary brick-action" href="brick2.html">Open Brick 2 Leasing</a>
+        <button class="room-button primary brick-action" data-action="BRICK_TWO_DATA_INTEGRITY">Record Brick 2 Lease Prep</button>
+      </div>
+    </section>
+
+    <section class="console-layout" aria-label="Interactive control deck">
+      <article class="control-panel">
+        <div class="panel-heading">
+          <p class="eyebrow">Interactive Control Rail</p>
+          <h2>Run the room</h2>
+        </div>
+
+        <label class="field-label" for="operatorName">Operator</label>
+        <input id="operatorName" class="field" value="Owner" autocomplete="name" />
+
+        <label class="field-label" for="proofNote">Observation / proof note</label>
+        <textarea
+          id="proofNote"
+          class="field note"
+          placeholder="Example: Checked Control Room. Connector boundary locked. Owner decision pending."
+        ></textarea>
+
+        <section class="ava-conversation" aria-labelledby="ava-conversation-title">
+          <div class="ava-heading">
+            <div>
+              <p class="eyebrow">AVA Local Conversation</p>
+              <h3 id="ava-conversation-title">Open AVA</h3>
+            </div>
+            <button id="clearAvaConversation" type="button" class="room-button ghost">Clear AVA</button>
+          </div>
+          <ol id="avaThread" class="ava-thread" aria-live="polite"></ol>
+          <form id="avaForm" class="ava-form">
+            <label class="field-label" for="avaMessage">Message AVA</label>
+            <textarea
+              id="avaMessage"
+              class="field ava-input"
+              placeholder="Talk to AVA locally."
+            ></textarea>
+            <button class="room-button primary" type="submit">Send to AVA</button>
+          </form>
+        </section>
+
+        <section class="navy-demos" aria-labelledby="navy-demos-title">
+          <p class="eyebrow">Navy Demos — Nov 30 Readiness</p>
+          <h3 id="navy-demos-title">Run Navy demos</h3>
+          <p>
+            This records the request in the ledger. It does not run anything from the server.
+            Run the command below on the HP, then check the <a href="/proof.html">Proof Room</a>
+            for the fresh results.
+          </p>
+          <button id="runNavyDemos" class="room-button primary" type="button">Run Navy demos</button>
+          <p id="navyDemosOutput" class="feedback" role="status" aria-live="polite" hidden></p>
+        </section>
+
+        <div class="button-grid">
+          <button class="room-button primary" data-action="OBSERVATION_PULSE">Observe Pulse</button>
+          <button class="room-button primary" data-action="X3_CERTIFY_DATA">Certify X3</button>
+          <button class="room-button primary" data-action="OASIS_UNITY_SYNC">Unity Sync</button>
+          <button class="room-button" data-action="OASIS_ROOM_SYNC">OASIS</button>
+          <button class="room-button" data-action="OASIS_PRIME_SYNC">OASIS Prime</button>
+          <button class="room-button" data-action="AVA_BRICKOS_SYNC">Open AVA</button>
+          <button class="room-button" data-action="PHENOX_TRIO_SYNC">Phenox Trio</button>
+          <button class="room-button" data-action="STITCHBRIDGE_SYNC">StitchBridge</button>
+          <button class="room-button" data-action="PROOF_RECORD">Record Proof</button>
+          <button class="room-button" data-action="T800_COMMAND_SYNC">T800 Sync</button>
+          <button class="room-button" data-action="PHOENIX_PATROL">Phoenix Patrol</button>
+          <button class="room-button" data-action="HUNTER_CHECKER_SWEEP">Hunter / Checker</button>
+          <button class="room-button" data-action="PHOENIX_MASTER_REPORT">Phenox Master Report</button>
+          <button class="room-button" data-action="STITCH_BRICK_FAMILY_SYNC">Stitch Brick Family</button>
+          <button class="room-button" data-action="UAP_REVERSE_ENGINEERING_SYNC">UAP RE Sync</button>
+          <button class="room-button" data-action="IRONLINK3_HARDENING_SCAN">Hardening Scan</button>
+          <button class="room-button" data-action="IRONLINK3_WATCH_ROOM_SYNC">Watch Room</button>
+          <button class="room-button" data-action="SOVEREIGN_PAIRING_SYNC">Sovereign Pair</button>
+          <button class="room-button" data-action="IRONLINK3_MEMORY_BRAID_RECORD">Iron Memory</button>
+          <button class="room-button" data-action="STITCH_BRICK_MEMORY_BRAID_RECORD">Stitch Memory</button>
+          <button class="room-button approve" data-action="OWNER_DECISION">Owner Approve</button>
+          <button class="room-button quarantine" data-action="QUARANTINE_NOTE">Quarantine</button>
+          <button class="room-button emergency" data-action="PHOENIX_TRIAD_RESET">Phoenix Triad Reset</button>
+        </div>
+
+        <div class="utility-row">
+          <button id="exportLedger" class="room-button ghost">Export Ledger</button>
+          <button id="copySummary" class="room-button ghost">Copy Summary</button>
+          <button id="resetRoom" class="room-button ghost danger-text">Reset Local Room</button>
+        </div>
+
+        <p id="actionFeedback" class="feedback" role="status" aria-live="polite">
+          Room is armed. Enter a note and choose an action.
+        </p>
+      </article>
+
+      <article class="observation-deck">
+        <div class="panel-heading">
+          <p class="eyebrow">COROLL Observation Deck</p>
+          <h2>Live room pulse</h2>
+        </div>
+        <div class="orbital-meter" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <dl class="metrics">
+          <div>
+            <dt>Total Events</dt>
+            <dd id="eventCount">0</dd>
+          </div>
+          <div>
+            <dt>Latest Hash</dt>
+            <dd id="latestHash">—</dd>
+          </div>
+          <div>
+            <dt>Last Action</dt>
+            <dd id="lastAction">Genesis</dd>
+          </div>
+          <div>
+            <dt>Admission</dt>
+            <dd id="admissionState">VVC X3</dd>
+          </div>
+        </dl>
+      </article>
+    </section>
+
+    <section class="unity-section" aria-labelledby="unity-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">OASIS Unity Switchboard</p>
+          <h2 id="unity-title">Rooms, controls, and subsystems connected</h2>
+        </div>
+        <p class="small-boundary">
+          OASIS, OASIS Prime, AVA, Phenox Trio, StitchBridge, IRONLINK3, and Stitch Brick report here with local-only status.
+        </p>
+      </div>
+      <div id="subsystemGrid" class="subsystem-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="program-section" aria-labelledby="program-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Pages And Programs</p>
+          <h2 id="program-title">One room program inventory</h2>
+        </div>
+        <p class="small-boundary">
+          The backend checks the local page, launchers, watchdog, protection node, Watch Room, hardening, UAP, pairing, and topology programs.
+        </p>
+      </div>
+      <div id="programGrid" class="program-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="node-section" aria-labelledby="node-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Outside-OASIS Protection</p>
+          <h2 id="node-title">Stitch Brick family node topology</h2>
+        </div>
+        <p class="small-boundary">
+          T800-led node system sits outside OASIS as a local user-space protection shell. It patrols only verified
+          local paths and proof files; no kernel hooks, no stealth persistence, no attack behavior.
+        </p>
+      </div>
+      <div id="nodeGrid" class="node-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="qubix-section" aria-labelledby="qubix-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Qubix-Inspired Paired Nodes</p>
+          <h2 id="qubix-title">All pairs report to Phoenix Master</h2>
+        </div>
+        <p class="small-boundary">
+          Each pair has a role, counter-role, local-only patrol behavior, and X3 proof admission before its report reaches Phenox Master Patrol.
+        </p>
+      </div>
+      <div id="pairGrid" class="pair-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="doctrine-section" aria-labelledby="doctrine-title">
+      <div>
+        <p class="eyebrow">Defense Doctrine</p>
+        <h2 id="doctrine-title">Offensive posture means proactive local defense</h2>
+      </div>
+      <div class="doctrine-grid">
+        <article>
+          <strong>Data Admission X3</strong>
+          <p>Any data is untrusted until it is Verified, Validated, and Certified across three local proof passes.</p>
+        </article>
+        <article>
+          <strong>Allowed</strong>
+          <p>Observe, verify, block inside the local room, isolate, rate-limit, quarantine, reset local state, and capture evidence.</p>
+        </article>
+        <article>
+          <strong>Forbidden</strong>
+          <p>No hack-back, credential theft, malware behavior, stealth persistence, kernel hooking, or action against outside systems.</p>
+        </article>
+        <article>
+          <strong>Emergency</strong>
+          <p>Stitch Brick Triad Recovery means Truth + Warrior + Phoenix: verify the break, contain it, reset local family node state, then prove it.</p>
+        </article>
+        <article>
+          <strong>Phenox Master Patrol</strong>
+          <p>Stitch Brick family, Cleaner, Cooler, Fixer, Builder, Verifier, Certifier, Warrior, Setback, Hunter, and Checker all report upward with X3 proof.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="ledger-section" aria-labelledby="ledger-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Proof Controls</p>
+          <h2 id="ledger-title">Local evidence ledger</h2>
+        </div>
+        <p class="small-boundary">
+          Browser-local chain. Export for durable proof. Live production proof requires owner-approved runtime.
+        </p>
+      </div>
+      <ol id="ledgerList" class="ledger-list"></ol>
+    </section>
+  </main>
+
+  <script src="scripts/control-room-api.js"></script>
+  <script src="scripts/control-room.js"></script>
+</body>
+</html>

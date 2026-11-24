@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Brick 2 Data Integrity</title>
+  <meta
+    name="description"
+    content="Brick 2 Data Integrity local lease-tier system for Stitch Brick download or USB delivery, lead research, and owner-gated call scripts."
+  />
+  <link rel="stylesheet" href="styles/brick2.css" />
+</head>
+<body>
+<div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
+  <main class="brick-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">OASIS / Brick 2</p>
+        <h1>Data Integrity Lease System</h1>
+        <p id="systemState" class="muted">Loading Brick 2 lease tiers...</p>
+      </div>
+      <nav class="actions" aria-label="Brick 2 navigation">
+        <a class="button secondary" href="/">Control Room</a>
+        <button id="downloadPacket" class="button primary" type="button">Download Packet</button>
+      </nav>
+    </header>
+
+    <section class="proof-strip" aria-label="Brick 2 proof gates">
+      <article>
+        <span>Brick 1 Rule</span>
+        <strong>Owner Gate</strong>
+      </article>
+      <article>
+        <span>Trust Rule</span>
+        <strong>Verify Validate Certify</strong>
+      </article>
+      <article>
+        <span>Lease Boundary</span>
+        <strong>No Auto Calls</strong>
+      </article>
+      <article>
+        <span>Delivery</span>
+        <strong>Download / USB</strong>
+      </article>
+    </section>
+
+    <section class="workspace">
+      <form id="scanForm" class="scan-panel">
+        <div class="panel-title">
+          <p class="eyebrow">Market Finder</p>
+          <h2>Find and qualify a business</h2>
+        </div>
+
+        <div class="field-grid">
+          <label for="businessName">Business name
+            <input id="businessName" name="businessName" value="Target Business" required />
+          </label>
+          <label for="contactRole">Contact role
+            <input id="contactRole" name="contactRole" value="owner or operations lead" />
+          </label>
+          <label for="industry">Industry
+            <input id="industry" name="industry" value="small business" />
+          </label>
+          <label for="state">State
+            <input id="state" name="state" placeholder="MI" required />
+          </label>
+          <label for="county">County
+            <input id="county" name="county" placeholder="Kent" />
+          </label>
+          <label for="town">Town
+            <input id="town" name="town" placeholder="Grand Rapids" />
+          </label>
+          <label for="zip">ZIP
+            <input id="zip" name="zip" placeholder="49503" />
+          </label>
+          <label for="publicUrls">Public URLs / sources
+            <textarea id="publicUrls" name="publicUrls" placeholder="Website, directory listing, public profile"></textarea>
+          </label>
+          <label for="onlineNotes">Online notes
+            <textarea id="onlineNotes" name="onlineNotes" placeholder="Public signals, reviews, website notes, open job posts"></textarea>
+          </label>
+          <label for="pastNeeds">Past needs
+            <textarea id="pastNeeds" name="pastNeeds" placeholder="Lost files, old systems, complaints, outages, audit pressure"></textarea>
+          </label>
+          <label for="presentNeeds">Present needs
+            <textarea id="presentNeeds" name="presentNeeds" placeholder="Customer records, invoices, folders, backups, permissions"></textarea>
+          </label>
+          <label for="futureNeeds">Future needs
+            <textarea id="futureNeeds" name="futureNeeds" placeholder="Expansion, new software, insurance, compliance, AI automation"></textarea>
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button class="button primary" type="submit">Generate Scan</button>
+          <button id="copyUsbChecklist" class="button secondary" type="button">Copy USB Checklist</button>
+        </div>
+      </form>
+
+      <aside class="tier-panel" aria-labelledby="tierTitle">
+        <div class="panel-title">
+          <p class="eyebrow">Lease Tiers</p>
+          <h2 id="tierTitle">Stitch Brick Data Integrity</h2>
+        </div>
+        <div id="tierList" class="tier-list"></div>
+      </aside>
+    </section>
+
+    <section class="results" aria-labelledby="resultsTitle">
+      <div class="panel-title">
+        <p class="eyebrow">A To B Lease Path</p>
+        <h2 id="resultsTitle">Personalized script output</h2>
+        <p id="scanStatus" class="muted">No scan generated yet.</p>
+      </div>
+      <div class="result-grid">
+        <article>
+          <h3>Research Plan</h3>
+          <ol id="researchQueries"></ol>
+        </article>
+        <article>
+          <h3>Integrity Needs</h3>
+          <ul id="needList"></ul>
+        </article>
+        <article class="script-card">
+          <div class="script-heading">
+            <h3>Human Call Script</h3>
+            <button id="copyHumanScript" class="mini-button" type="button">Copy</button>
+          </div>
+          <pre id="humanScript"></pre>
+        </article>
+        <article class="script-card">
+          <div class="script-heading">
+            <h3>AI-Assisted Call Script</h3>
+            <button id="copyAiScript" class="mini-button" type="button">Copy</button>
+          </div>
+          <pre id="aiScript"></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+  <script src="scripts/brick2.js"></script>
+</body>
+</html>

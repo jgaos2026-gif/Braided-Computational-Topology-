@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Proof Room — JGAOS2026-GIF One Room</title>
+  <meta
+    name="description"
+    content="Proof Room: real demo evidence from the Navy rehearsal run, with PASS / FAIL / NOT RUN labels. Local only; no external action."
+  />
+  <link rel="stylesheet" href="styles/control-room.css" />
+</head>
+<body>
+<div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
+  <div class="stage-glow" aria-hidden="true"></div>
+  <main class="room-shell">
+    <nav class="room-nav" aria-label="Rooms">
+      <a href="/index.html">Control</a>
+      <a href="/proof.html" aria-current="page">Proof</a>
+      <a href="/braid.html">Braid</a>
+      <a href="/bct-rooms.html">BCT Rooms</a>
+    </nav>
+    <header class="hero" aria-labelledby="room-title">
+      <div>
+        <p class="eyebrow">JGAOS2026-GIF • One Room Runtime</p>
+        <h1 id="room-title">Proof Room</h1>
+        <p class="hero-copy">
+          Real evidence only. Every demo below is read from the evidence package on this machine —
+          nothing here is invented, and a missing package says so instead of showing results.
+        </p>
+      </div>
+      <section class="boundary-card" aria-label="Local boundary">
+        <span class="signal-dot" aria-hidden="true"></span>
+        <div>
+          <strong>T800 External Action Lock</strong>
+          <p>No hack-back, payment, SMS, email, banking, deployment, or connector action from this room.</p>
+        </div>
+      </section>
+    </header>
+
+    <p class="proof-banner" id="proofBanner" role="status">
+      Previously reported evidence from the build VM (Nov 23, 2026) — not an HP run.
+      Fresh HP runs appear here after run-all.ps1 runs.
+    </p>
+
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title">Run summary</h2>
+      <dl class="brick-metrics" id="proofSummary">
+        <div><dt>Run ID</dt><dd id="runId">—</dd></div>
+        <div><dt>Run date</dt><dd id="runDate">—</dd></div>
+        <div><dt>Overall verdict</dt><dd id="overallVerdict">—</dd></div>
+        <div><dt>Manifest SHA-256 entries</dt><dd id="manifestCount">—</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="demos-title">
+      <h2 id="demos-title">Demos</h2>
+      <div id="demoList" aria-live="polite"><p>Loading evidence…</p></div>
+    </section>
+
+    <section aria-labelledby="liveproof-title">
+      <h2 id="liveproof-title">Live proof test — Test Room</h2>
+      <p>
+        Node quarantine + sectional setbacks (checkpoints) against rot, corruption, and hacks;
+        RAM pressure reduction; trio reset; recovery integrity; system health.
+        Run live on this machine with the real Castle code — not a recording.
+      </p>
+      <div id="priorProof" aria-live="polite"><p>Loading prior proof result…</p></div>
+      <p><a href="/proof/prior/test-room.html">Full prior Test Room report</a> (27/27 PASS, build VM, Nov 23, 2026)</p>
+      <button id="runProofBtn" type="button">Run live proof test now</button>
+      <p id="liveProofStatus" role="status"></p>
+      <div id="liveProofResults"></div>
+      <p id="liveProofLink" hidden><a href="/proof/test-room.html">Full live Test Room report</a></p>
+      <p class="muted">
+        Honest limits: the prior run was on the build VM, not the HP. Rot was a real byte flip on disk.
+        Hack attempts were real calls refused by the Castle's quarantine gate. RAM numbers are this
+        machine's; the HP's will differ — the pass rule is the reduction, not a number.
+      </p>
+    </section>
+
+    <section aria-labelledby="limits-title" id="limitsSection" hidden>
+      <h2 id="limits-title">Known limits of this evidence</h2>
+      <ul id="limitsList"></ul>
+    </section>
+
+    <p><a href="/index.html">Back to the Control Room</a> · <a href="/braid.html">Braid Room</a></p>
+  </main>
+
+  <script>
+    (function () {
+      var DEMO_ORDER = ['linux_hardening', 'ai_grounding', 'castle_integrity', 'offline_end_to_end'];
+
+      function verdictClass(status) {
+        if (status === 'PASS') return 'verdict-pass';
+        if (status === 'FAIL') return 'verdict-fail';
+        return 'verdict-notrun';
+      }
+
+      function verdictLabel(status) {
+        if (status === 'PASS') return 'PASS';
+        if (status === 'FAIL') return 'FAIL';
+        return 'NOT RUN';
+      }
+
+      function el(tag, text, className) {
+        var node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function renderDemo(demo) {
+        var card = el('article', null, 'demo-card');
+        var heading = el('h3', demo.title || demo.id);
+        var verdict = el('p', verdictLabel(demo.status), verdictClass(demo.status));
+        card.append(heading, verdict);
+        var list = el('dl');
+        var rows = [
+          ['Demo', demo.id],
+          ['Exit code', demo.exitCode == null ? '—' : String(demo.exitCode)],
+          ['Started (UTC)', demo.startedUtc || '—'],
+          ['Finished (UTC)', demo.finishedUtc || '—'],
+          ['Duration', demo.seconds == null ? '—' : demo.seconds + ' s'],
+          ['Basis', demo.verdictReason || '—'],
+        ];
+        rows.forEach(function (row) {
+          var div = el('div');
+          div.append(el('dt', row[0]), el('dd', row[1]));
+          list.appendChild(div);
+        });
+        card.appendChild(list);
+        if (demo.evidenceFiles && demo.evidenceFiles.length) {
+          card.appendChild(el('p', 'Evidence files: ' + demo.evidenceFiles.join(', ')));
+        }
+        return card;
+      }
+
+      fetch('/api/proof/prior')
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          var box = document.getElementById('priorProof');
+          box.replaceChildren();
+          if (!data.available) {
+            box.appendChild(el('p', 'No prior proof result shipped.'));
+            return;
+          }
+          var verdict = el('p', (data.overall || '—') + ' — ' + data.passed + '/' + data.total + ' checks passed (prior run, ' + (data.started || '—') + ')', verdictClass(data.overall));
+          box.appendChild(verdict);
+          if (data.ram) {
+            box.appendChild(el('p', 'RAM: ' + data.ram.baseline_mb + ' MB baseline → ' + data.ram.peak_mb + ' MB under load → ' + data.ram.after_mb + ' MB after release (' + data.ram.freed_mb + ' MB freed).'));
+          }
+          if (data.checkpoints) {
+            box.appendChild(el('p', 'Sectional setbacks: ' + data.checkpoints.setback_1 + ' and ' + data.checkpoints.setback_2 + '.'));
+          }
+        })
+        .catch(function () {
+          document.getElementById('priorProof').replaceChildren(el('p', 'Prior proof result could not be loaded.'));
+        });
+
+      fetch('/api/proof/live')
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.available) renderLiveProof(data);
+        })
+        .catch(function () { /* no live run yet — nothing to show */ });
+
+      function renderLiveProof(data) {
+        var box = document.getElementById('liveProofResults');
+        box.replaceChildren();
+        box.appendChild(el('p', (data.overall || '—') + ' — ' + data.passed + '/' + data.total + ' checks passed (live run, ' + (data.started || '—') + ')', verdictClass(data.overall)));
+        if (data.ram) {
+          box.appendChild(el('p', 'RAM: ' + data.ram.baseline_mb + ' MB baseline → ' + data.ram.peak_mb + ' MB under load → ' + data.ram.after_mb + ' MB after release (' + data.ram.freed_mb + ' MB freed).'));
+        }
+        var list = el('ul');
+        (data.checks || []).forEach(function (c) {
+          list.appendChild(el('li', '[' + (c.ok ? 'PASS' : 'FAIL') + '] ' + c.family + ' / ' + c.name + ': ' + c.detail));
+        });
+        box.appendChild(list);
+        document.getElementById('liveProofLink').hidden = false;
+      }
+
+      document.getElementById('runProofBtn').addEventListener('click', function () {
+        var btn = document.getElementById('runProofBtn');
+        var status = document.getElementById('liveProofStatus');
+        btn.disabled = true;
+        status.textContent = 'Running the live proof test on this machine… (about a second)';
+        fetch('/api/proof/run', { method: 'POST' })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            btn.disabled = false;
+            if (!data.ok || !data.result) {
+              status.textContent = 'Proof run failed (exit ' + data.exitCode + '). ' + (data.error || data.stderrTail || 'See the server log.');
+              return;
+            }
+            status.textContent = 'Proof run finished: ' + data.result.overall + ' ' + data.result.passed + '/' + data.result.total + '.'
+              + (data.ledgerRecorded ? ' Recorded in the braid ledger.' : '');
+            renderLiveProof(data.result);
+          })
+          .catch(function () {
+            btn.disabled = false;
+            status.textContent = 'Proof run could not be started. Is the server still running?';
+          });
+      });
+
+      fetch('/api/proof')
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          var list = document.getElementById('demoList');
+          list.replaceChildren();
+          if (!data.available) {
+            document.getElementById('proofBanner').textContent = 'No evidence package found.';
+            document.getElementById('runId').textContent = '—';
+            document.getElementById('runDate').textContent = '—';
+            document.getElementById('overallVerdict').textContent = 'NOT RUN';
+            document.getElementById('manifestCount').textContent = '—';
+            list.appendChild(el('p', 'No evidence package found. Run C:\\JGA-AllInOne\\run-all.ps1 on the HP first.'));
+            return;
+          }
+          document.getElementById('runId').textContent = data.runId || '—';
+          document.getElementById('runDate').textContent = data.runDate || '—';
+          var overall = el('span', verdictLabel(data.overallVerdict), verdictClass(data.overallVerdict));
+          document.getElementById('overallVerdict').replaceChildren(overall);
+          document.getElementById('manifestCount').textContent =
+            data.manifestSha256Count == null ? '—' : String(data.manifestSha256Count);
+          var demos = (data.demos || []).slice().sort(function (a, b) {
+            return DEMO_ORDER.indexOf(a.id) - DEMO_ORDER.indexOf(b.id);
+          });
+          demos.forEach(function (demo) { list.appendChild(renderDemo(demo)); });
+          if (data.limits && data.limits.length) {
+            var section = document.getElementById('limitsSection');
+            var ul = document.getElementById('limitsList');
+            data.limits.forEach(function (limit) {
+              ul.appendChild(el('li', (limit.item ? limit.item + ': ' : '') + (limit.detail || '')));
+            });
+            section.hidden = false;
+          }
+        })
+        .catch(function () {
+          document.getElementById('demoList').replaceChildren(
+            el('p', 'Proof evidence could not be loaded from this machine.')
+          );
+        });
+    })();
+  </script>
+</body>
+</html>

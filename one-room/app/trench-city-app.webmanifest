@@ -1,0 +1,13 @@
+{
+  "name": "Trench City VR — OASIS",
+  "short_name": "Trench City",
+  "description": "The playable Chicago world connected to the OASIS Universal Braid.",
+  "start_url": "./trench-city.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#03070b",
+  "theme_color": "#050a0f",
+  "categories": ["games", "entertainment"],
+  "icons": [{"src":"assets/trench-city-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

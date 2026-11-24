@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCT Computer | Three-Room Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d31;--line:#2c3b59;--muted:#9fb0c9;--text:#edf3ff;--blue:#60a5fa;--green:#4ade80;--amber:#fbbf24;--red:#fb7185;--purple:#c4b5fd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+header{padding:22px 26px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0}small,.muted{color:var(--muted)}main{padding:20px;display:grid;grid-template-columns:repeat(3,minmax(280px,1fr));gap:16px}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-height:550px;overflow:hidden}
+h2{font-size:18px;margin:0 0 5px}.sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+.metric{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.metric b{font-variant-numeric:tabular-nums}.status{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:4px 9px;color:var(--green)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1223;padding:10px;border-radius:8px;color:#cbd5e1;font-size:12px}
+#braid{width:100%;height:220px;background:#0a1223;border-radius:10px;margin:8px 0}
+.events{max-height:250px;overflow:auto}.event{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.warning{color:var(--amber)}.danger{color:var(--red)}footer{padding:0 22px 20px;color:var(--muted);font-size:12px}
+@media(max-width:1000px){main{grid-template-columns:1fr}.room{min-height:0}}
+</style></head>
+<body>
+<div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
+<p style="padding:10px 22px 0;margin:0"><a href="/index.html" style="color:#60a5fa">← Back to the Control Room</a> <span style="color:#9fb0c9">· BCT Rooms are served by the One Room server; state comes from the installed BCT Computer.</span></p>
+<header><div><h1>BCT Computer · Three-Room Console</h1><small>One local runtime · one event stream · three views</small></div><div><span id="connection" class="status">Connecting…</span><div class="muted" id="updated">Waiting for first sample</div></div></header>
+<main>
+<section class="room"><h2>01 · Control Room</h2><div class="sub">Host observation and runtime condition. Read-only.</div>
+<div class="metric"><span>Platform</span><b id="platform">—</b></div><div class="metric"><span>Available RAM</span><b id="ram">—</b></div>
+<div class="metric"><span>Memory pressure</span><b id="pressure">—</b></div><div class="metric"><span>Python runtime</span><b id="python">—</b></div>
+<div class="metric"><span>Supabase credentials</span><b id="supabase">—</b></div><div class="metric"><span>Phoenix Patrol</span><b>Not implemented</b></div><div class="metric"><span>Offline Trio</span><b>Not connected</b></div><div class="metric"><span>5-minute sectional checkpoints</span><b>Not implemented</b></div><div class="metric"><span>15-minute rotating scans</span><b>Not implemented</b></div><h3>Authority boundary</h3>
+<p class="muted">This console does not terminate processes, alter host memory policy, disable security controls, or execute recovery actions. Controls remain outside this read-only preview.</p>
+<pre id="limitations"></pre></section>
+<section class="room"><h2>02 · Proof Room</h2><div class="sub">Evidence status and actual recorded Watchdog events.</div>
+<div class="metric"><span>Local ledger</span><b id="ledger">—</b></div><div class="metric"><span>Ledger records</span><b id="records">—</b></div>
+<div class="metric"><span>Verified head</span><b id="head">—</b></div><div class="metric"><span>Watchdog events</span><b id="eventcount">—</b></div><div class="metric"><span>Memory gate ledger</span><b id="memoryledger">—</b></div><div class="metric"><span>Gate decisions</span><b id="memorygates">—</b></div>
+<h3>Event stream</h3><div id="events" class="events"><p class="muted">No event records loaded.</p></div>
+<p class="warning">Local hash-chain integrity is not independent signing, external witnessing, or penetration-test evidence.</p></section>
+<section class="room"><h2>03 · Braid Room</h2><div class="sub">BCT-66 topology reference and measured memory-store counts.</div>
+<svg id="braid" viewBox="0 0 660 220" role="img" aria-label="66 strand BCT topology reference"></svg>
+<div class="metric"><span>HOT · live AVA RAM</span><b id="hot">—</b></div><div class="metric"><span>WARM · SSD pockets</span><b id="warm">—</b></div>
+<div class="metric"><span>COLD · durable objects</span><b id="cold">—</b></div><div class="metric"><span>Quarantined pockets</span><b id="quarantine">—</b></div><div class="metric"><span>VAULT · sealed anchors</span><b>Not implemented</b></div>
+<p class="muted">The strand drawing is a static topology reference. It does not claim live strand-level packet flow. WARM/COLD/quarantine are persistent local directory counts. Live AVA HOT RAM is not connected to this dashboard yet.</p></section>
+</main><footer>Live refresh: 3 seconds · Data source: local BCT Computer runtime · No random demo metrics</footer>
+<script>
+const el=id=>document.getElementById(id);
+function drawBraid(){const svg=el("braid"),ns="http://www.w3.org/2000/svg";for(let i=0;i<66;i++){const p=document.createElementNS(ns,"path"),x=i*10+2,group=Math.floor(i/22);let d="";for(let y=0;y<=220;y+=5){const xx=x+Math.sin((y/220)*Math.PI*2+(i%7)*.6)*((i%3)+2);d+=(y===0?"M":"L")+xx.toFixed(1)+" "+y+" ";}p.setAttribute("d",d);p.setAttribute("fill","none");p.setAttribute("stroke",["#60a5fa","#4ade80","#fbbf24"][group]);p.setAttribute("stroke-width",i%11===0?"2.2":"1");p.setAttribute("opacity",i%11===0?".9":".55");svg.appendChild(p);}}
+function fmtBytes(n){if(n===null||n===undefined)return"Unavailable";const units=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(1)+" "+units[i];}
+function showUnavailable(s){el("connection").textContent="NOT AVAILABLE ON THIS MIRROR";el("connection").style.color="var(--amber)";el("updated").textContent=s.message||s.error||"BCT Computer is not installed on this mirror.";}
+function render(s){if(s.available===false){showUnavailable(s);return;}el("platform").textContent=s.platform||"—";el("python").textContent=s.python||"—";const m=s.host?.memory||{};el("ram").textContent=fmtBytes(m.available_bytes);el("pressure").textContent=m.available_ratio==null?"Unavailable":(m.available_ratio*100).toFixed(1)+"% available";el("supabase").textContent=s.supabase_configured?"Credentials configured":"Not configured";
+el("ledger").textContent=s.proof?.valid?"VALID (local chain)":"NOT VERIFIED";el("records").textContent=s.proof?.records??"—";el("head").textContent=(s.proof?.head||"Unavailable").slice(0,18);el("eventcount").textContent=s.event_count??0;el("memoryledger").textContent=s.memory_proof?.valid?"VALID (local chain)":"NOT VERIFIED";el("memorygates").textContent=s.memory_proof?.records??0;
+el("hot").textContent=s.memory?.hot_items==null?"Not connected":s.memory.hot_items;el("warm").textContent=s.memory?.warm_pockets??0;el("cold").textContent=s.memory?.cold_objects??0;el("quarantine").textContent=s.memory?.quarantined??0;
+el("limitations").textContent=(s.limitations||[]).join("\n");const list=el("events");list.replaceChildren();(s.events||[]).slice().reverse().forEach(e=>{const d=document.createElement("div");d.className="event";const h=document.createElement("b");h.textContent=(e.source?e.source+" / ":"")+(e.health||e.event||"EVENT")+" · ";const t=document.createElement("span");t.textContent=e.timestamp_utc||e.timestamp_ns||"timestamp unavailable";const p=document.createElement("div");p.textContent=e.error||e.action||(e.details?JSON.stringify(e.details):e.component||"Recorded event");d.append(h,t,p);list.appendChild(d);});if(!list.children.length)list.textContent="No Watchdog event records found.";
+el("connection").textContent="LIVE LOCAL SAMPLE";el("updated").textContent="Updated "+new Date().toLocaleTimeString();}
+async function refresh(){try{const r=await fetch("/api/bct-state",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const s=await r.json();if(s.available===false){showUnavailable(s);return;}render(s);}catch(e){el("connection").textContent="DISCONNECTED";el("updated").textContent=e.message;}}
+drawBraid();refresh();setInterval(refresh,3000);
+</script></body></html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OASIS VR Node Deck</title>
+  <meta name="description" content="OASIS Brick One immersive node deck." />
+  <link rel="stylesheet" href="styles/vr.css" />
+</head>
+<body>
+<div class="cloud-mirror-banner" role="note" style="background:#ffd76a;color:#111;font-weight:700;text-align:center;padding:10px 14px;font-size:14px;line-height:1.4;border-bottom:2px solid #111;">CLOUD MIRROR &mdash; This is a public demo copy of the JGA One Room system running in the cloud. The HP copy is the record. The ledger here is separate, starts fresh, and resets when the service sleeps.</div>
+  <main class="vr-shell">
+    <header class="vr-header">
+      <div>
+        <p class="eyebrow">OASIS / BRICK ONE / OPEN WORLD</p>
+        <h1>Build your business world.</h1>
+        <p id="connectionState" class="muted">Loading universal braid and modular Brick inventory...</p>
+      </div>
+      <nav class="actions" aria-label="VR controls">
+        <a class="button secondary" href="/">Control room</a>
+        <a class="button primary" href="trench-city.html">Enter Trench City</a>
+        <button id="phoneVr" class="button secondary" type="button">Phone VR</button>
+        <button id="enterVr" class="button primary" type="button">Connect to OASIS</button>
+      </nav>
+    </header>
+
+    <section id="worldScene" class="scene-frame" aria-label="Interactive OASIS Brick open world">
+      <canvas id="vrCanvas" aria-hidden="true"></canvas>
+      <div id="fallbackScene" class="fallback-scene"></div>
+      <div class="scene-overlay">
+        <span class="status-pip"></span>
+        <strong id="sceneState">Desktop world ready</strong>
+        <span id="nodeCount">0 Bricks placed</span>
+      </div>
+    </section>
+
+    <section class="catalog-section" aria-labelledby="catalogTitle">
+      <div>
+        <p class="eyebrow">Preprogrammed Brick clips</p>
+        <h2 id="catalogTitle">Choose a business world</h2>
+        <p class="muted">Connect through the universal braid, select a modular space, and send a rental request.</p>
+      </div>
+      <div id="businessFilters" class="filters" aria-label="Business types"></div>
+      <div id="brickCatalog" class="brick-catalog" aria-live="polite"></div>
+    </section>
+
+    <section class="rental-panel" aria-labelledby="rentalTitle">
+      <div>
+        <p class="eyebrow">Reserve a Brick</p>
+        <h2 id="rentalTitle">Request your world</h2>
+        <p id="selectedBrick" class="muted">Select a Brick above to begin.</p>
+      </div>
+      <form id="rentalForm" class="rental-form">
+        <input id="rentalBrickId" type="hidden" />
+        <label>Business type<select id="businessType" required></select></label>
+        <label>Days<input id="requestedDays" type="number" min="1" max="365" value="30" required /></label>
+        <label>Contact email<input id="contactEmail" type="email" placeholder="you@business.com" required /></label>
+        <button class="button primary" type="submit">Request rental</button>
+      </form>
+      <p id="rentalFeedback" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="scripts/vr.js"></script>
+</body>
+</html>
