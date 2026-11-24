@@ -2030,6 +2030,61 @@ function createServer(options = {}) {
       return;
     }
 
+    // POST /api/ledger/reset — archive the current ledger, start a fresh
+    // genesis. Added 2026-11-24: the old "Reset Local Room" button only
+    // cleared the browser's localStorage copy, and ensureGenesis() then
+    // re-downloaded the server ledger, so the button visibly did nothing.
+    // This endpoint is the real reset. The old ledger is NEVER deleted:
+    // it is written to ledger-archive-<timestamp>.json beside the ledger
+    // file first, so the history survives as evidence. The Supabase
+    // mirror (when configured) keeps the pre-reset history; the next
+    // append's backfill dedupes by event id, so the mirror reports
+    // behind until it is reconciled by hand. Body must be exactly
+    // { "confirm": "RESET" }; anything else is a 400. The client also
+    // asks window.confirm first. No auth beyond the room's existing
+    // local-only design (same exposure as POST /api/events).
+    if (req.method === 'POST' && url.pathname === '/api/ledger/reset') {
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        res.writeHead(error.code === 'BODY_TOO_LARGE' ? 413 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.code === 'BODY_TOO_LARGE' ? 'request body too large' : 'invalid json body' }));
+        return;
+      }
+      if (!isPlainObject(payload) || payload.confirm !== 'RESET') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'body must be { "confirm": "RESET" }' }));
+        return;
+      }
+      try {
+        const current = loadLedger(storageFile);
+        let archived = null;
+        if (current.length > 1) {
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const archiveName = 'ledger-archive-' + stamp + '.json';
+          fs.writeFileSync(path.join(path.dirname(storageFile), archiveName), JSON.stringify(current, null, 2));
+          archived = archiveName;
+        }
+        // Fresh genesis: remove the ledger file; loadLedger writes a new one.
+        try { fs.unlinkSync(storageFile); } catch (_error) { /* already gone */ }
+        const fresh = loadLedger(storageFile);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          reset: true,
+          archived,
+          events: fresh.length,
+          mirrorNote: supabase.status().configured
+            ? 'Supabase mirror keeps the pre-reset history and will report behind until reconciled.'
+            : null,
+        }));
+      } catch (error) {
+        res.writeHead(409, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Ledger is locked or unavailable' }));
+      }
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/rentals') {
       let payload;
       try {
