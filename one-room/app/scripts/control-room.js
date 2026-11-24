@@ -270,15 +270,37 @@
     pairGrid: document.getElementById("pairGrid"),
   };
 
+  // Canonical JSON — the spine form (spine.js): sorted keys, ", " and ": "
+  // separators, matching Python json.dumps(sort_keys=True,
+  // ensure_ascii=False). The browser re-hash must use this form or it
+  // will never match the server's spine hashes.
   function canonicalString(value) {
     if (Array.isArray(value)) {
-      return `[${value.map(canonicalString).join(",")}]`;
+      return `[${value.map(canonicalString).join(", ")}]`;
     }
 
     if (value && typeof value === "object") {
       return `{${Object.keys(value)
         .sort()
-        .map((key) => `${JSON.stringify(key)}:${canonicalString(value[key])}`)
+        .map((key) => `${JSON.stringify(key)}: ${canonicalString(value[key])}`)
+        .join(", ")}}`;
+    }
+
+    return JSON.stringify(value);
+  }
+
+  // Legacy compact form (no spaces) — the server's pre-spine hash.
+  // Accepted ONLY when re-checking pre-existing events (e.g. the shipped
+  // genesis event); new events never use it.
+  function legacyCanonicalString(value) {
+    if (Array.isArray(value)) {
+      return `[${value.map(legacyCanonicalString).join(",")}]`;
+    }
+
+    if (value && typeof value === "object") {
+      return `{${Object.keys(value)
+        .sort()
+        .map((key) => `${JSON.stringify(key)}:${legacyCanonicalString(value[key])}`)
         .join(",")}}`;
     }
 
@@ -311,40 +333,16 @@
     return digest(canonicalString(eventPayload(event)));
   }
 
-  function x3Admission(action, details) {
-    const subject = canonicalString({
-      roomVersion,
-      action,
-      details,
-      boundary: "LOCAL_ONLY_NO_EXTERNAL_ACTION",
-    });
-
-    return {
-      rule: "VERIFY_VALIDATE_CERTIFY_X3",
-      requiredPasses: 3,
-      passes: [
-        {
-          name: "VERIFY",
-          pass: true,
-          method: "canonical_payload_present",
-          hash: `verify:${subject.length}`,
-        },
-        {
-          name: "VALIDATE",
-          pass: true,
-          method: "local_boundary_confirmed",
-          hash: "validate:LOCAL_ONLY_NO_EXTERNAL_ACTION",
-        },
-        {
-          name: "CERTIFY",
-          pass: true,
-          method: "proof_chain_hash_required",
-          hash: "certify:SHA-256_OR_LOCAL_FALLBACK",
-        },
-      ],
-      trustedAfter: "VERIFY+VALIDATE+CERTIFY",
-    };
+  async function hashEventLegacy(event) {
+    return digest(legacyCanonicalString(eventPayload(event)));
   }
+
+  // NO client-side x3Admission anymore. The old function self-asserted
+  // all three passes (pass: true hardcoded) — a label, not proof. The
+  // ONLY admission the room ever displays is the server's, which arrives
+  // on each event from GET /api/events (or POST /api/events). A local
+  // fallback event (server unreachable) carries admission: null and is
+  // shown as NOT VERIFIED, never as passed.
 
   function hasX3Admission(event) {
     const admission = event.admission;
@@ -623,10 +621,9 @@
       boundary: "LOCAL_ONLY_NO_EXTERNAL_ACTION",
       details:
         "JGAOS2026-GIF One Room initialized with proof controls, owner gate, connector lock, and COROLL observation.",
-      admission: x3Admission(
-        "GENESIS",
-        "JGAOS2026-GIF One Room initialized with proof controls, owner gate, connector lock, and COROLL observation."
-      ),
+      // Local fallback only (server unreachable): no admission is claimed.
+      // The server's real admission replaces this as soon as it answers.
+      admission: null,
       prevHash: "GENESIS",
     };
     genesis.hash = await hashEvent(genesis);
@@ -639,8 +636,10 @@
       const event = ledger[index];
       const expectedPrev = index === 0 ? "GENESIS" : ledger[index - 1].hash;
       const expectedHash = await hashEvent(event);
+      const expectedLegacyHash = await hashEventLegacy(event);
 
-      if (event.prevHash !== expectedPrev || event.hash !== expectedHash) {
+      // Spine form, or the legacy compact form for pre-spine events.
+      if (event.prevHash !== expectedPrev || (event.hash !== expectedHash && event.hash !== expectedLegacyHash)) {
         return false;
       }
 
@@ -665,7 +664,9 @@
       action,
       boundary: "LOCAL_ONLY_NO_EXTERNAL_ACTION",
       details: eventDetails,
-      admission: x3Admission(action, eventDetails),
+      // Server admission only: the POST response carries the server's
+      // real admission; the local fallback below keeps admission null.
+      admission: null,
       prevHash: previous.hash,
     };
 
@@ -769,8 +770,8 @@
     boundary.textContent = event.boundary;
     const admission = document.createElement("p");
     admission.textContent = hasX3Admission(event)
-      ? "Admission: VERIFIED VALIDATED CERTIFIED X3"
-      : "Admission: FAIL CLOSED";
+      ? "Admission: VERIFIED VALIDATED CERTIFIED X3 (server)"
+      : "Admission: NOT VERIFIED — no server admission";
     details.append(actor, note, boundary, admission);
 
     const hash = document.createElement("code");
@@ -795,7 +796,7 @@
     elements.lastAction.textContent = actionLabels[latest.action] || latest.action;
     elements.admissionState.textContent = `${x3Events.length}/${ledger.length} VVC X3`;
     elements.ownerState.textContent = ownerEvents.length ? "Recorded" : "Waiting";
-    elements.proofState.textContent = isValid ? "Valid" : "Broken";
+    elements.proofState.textContent = isValid ? "Valid" : "Not verified";
     elements.observationState.textContent = quarantineEvents.length
       ? `${quarantineEvents.length} quarantined`
       : "Listening";
