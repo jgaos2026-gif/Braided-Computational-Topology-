@@ -127,11 +127,17 @@ if (-not $SkipTests) {
     # NOTE: unittest -v prints progress to stderr. Merging stderr into the
     # pipeline (2>&1) turns each line into an ErrorRecord, and with
     # $ErrorActionPreference = 'Stop' the first line kills this script
-    # even though the tests pass. Redirect stderr straight to the log
-    # file instead, then show it.
+    # even though the tests pass. Redirecting stderr to a file (2>) was
+    # NOT enough on the HP (2026-11-23 21:37 run): PowerShell still raised
+    # a NativeCommandError on the first stderr line. So also drop
+    # $ErrorActionPreference to 'Continue' just around the native call
+    # (restored right after) and let the exit code decide pass/fail.
     $testLog = Join-Path $ScriptDir 'bct-tests.log'
+    $savedEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     & $python -m unittest discover -s tests -v 2> $testLog
     $testExit = $LASTEXITCODE
+    $ErrorActionPreference = $savedEap
     Get-Content $testLog | Write-Host
     if ($testExit -ne 0) { throw 'Tests failed; launch setup stopped.' }
   } finally { Pop-Location }
@@ -196,10 +202,15 @@ if (-not $ProofScript -or -not (Test-Path $ProofScript)) {
   Write-Log "Running proof test: $ProofScript"
   # Same stderr trap as Step 4: proof.py (or a Python warning) writing to
   # stderr would kill this script under $ErrorActionPreference = 'Stop'
-  # if merged with 2>&1. Capture stdout in $proofOut, stderr to a file.
+  # if merged with 2>&1. Capture stdout in $proofOut, stderr to a file,
+  # and drop $ErrorActionPreference to 'Continue' around the call (the
+  # 2> redirect alone did not stop the NativeCommandError on the HP).
   $proofErr = Join-Path $ScriptDir 'bct-proof.err.log'
+  $savedEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   $proofOut = & $python $ProofScript 2> $proofErr
   $proofExit = $LASTEXITCODE
+  $ErrorActionPreference = $savedEap
   $proofOut | Out-String | Add-Content -Path $LogFile
   if (Test-Path $proofErr) { Get-Content $proofErr | Out-String | Add-Content -Path $LogFile }
   $proofJson = Join-Path (Split-Path -Parent $ProofScript) 'proof.json'
