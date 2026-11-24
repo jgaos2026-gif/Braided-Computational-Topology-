@@ -394,13 +394,18 @@ def main():
         f"<td>{c['detail']}</td></tr>" for c in CHECKS)
     html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>JGA Test Room - Live Proof</title>
-<style>body{{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:24px}}
-h1{{color:#ffd700}}h2{{color:#ffd700;border-bottom:1px solid #444;padding-bottom:4px}}
-.card{{background:#1c1c1c;border:1px solid #333;border-radius:12px;padding:16px;margin:16px 0}}
-.verdict{{font-size:28px;font-weight:700;color:{'#3ddc84' if overall else '#ff5555'}}}
-table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #333;padding:6px 8px;text-align:left;vertical-align:top}}
-.pass{{color:#3ddc84;font-weight:700}}.fail{{color:#ff5555;font-weight:700}}
-code{{color:#ffd700}}.muted{{color:#999}}</style></head><body>
+<style>body{{font-family:system-ui,sans-serif;background:#000;color:#f5f1e6;margin:0;padding:24px}}
+h1{{color:#f5d76e}}h2{{color:#f5d76e;border-bottom:1px solid #3a2f14;padding-bottom:4px}}
+.jga-brand-bar,.jga-brand-footer{{display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:center;background:#000;color:#f5f1e6;font-size:.85rem;letter-spacing:.06em;padding:.65rem 0}}
+.jga-brand-bar{{border-bottom:2px solid #e6c25a}}.jga-brand-footer{{border-top:2px solid #e6c25a;justify-content:space-between;margin-top:16px}}
+.jga-brand-name{{color:#f5d76e;font-weight:800;letter-spacing:.14em}}.jga-brand-dba{{color:#d6cfba;font-weight:600}}
+.jga-brand-scheme{{margin-left:auto;border:1px solid #e6c25a;border-radius:999px;padding:.15rem .65rem;color:#f5d76e;font-size:.75rem;font-weight:800;letter-spacing:.18em}}
+.card{{background:#0a0a0a;border:1px solid #3a2f14;border-radius:12px;padding:16px;margin:16px 0}}
+.verdict{{font-size:28px;font-weight:700;color:{'#4ade80' if overall else '#ff8a8a'}}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #3a2f14;padding:6px 8px;text-align:left;vertical-align:top}}
+.pass{{color:#4ade80;font-weight:700}}.fail{{color:#ff8a8a;font-weight:700}}
+code{{color:#f5d76e}}.muted{{color:#d6cfba}}</style></head><body>
+<header class="jga-brand-bar"><span style="color:#e6c25a">◆</span> <span class="jga-brand-name">JGA ENTERPRISES</span> <span class="jga-brand-dba">dba JAY’S GRAPHIC ARTS</span> <span class="jga-brand-scheme">BLACK + GOLD</span></header>
 <h1>JGA Test Room — Live Proof</h1>
 <p class="muted">Run {started} → {finished} (UTC) · Host {platform.node()}</p>
 <div class="card"><span class="verdict">{'PASS' if overall else 'FAIL'}</span> — {passed}/{total} checks passed</div>
@@ -414,6 +419,7 @@ Setbacks: <code>{cp1_id}</code> and <code>{cp2.get('checkpoint_id')}</code></p>
 <div class="card"><h2>System health</h2><p>{health['cpus']} CPUs · load {health['load_avg_1m']} · {health['mem_available_mb']} MB RAM free · {health['disk_workspace_free_gb']} GB disk free · ledger {health['ledger_events']} events</p></div>
 <div class="card"><h2>All checks</h2><table><tr><th>Family</th><th>Check</th><th>Result</th><th>Detail</th></tr>{rows}</table></div>
 <p class="muted">Proof ran on this workspace machine, not the HP. Rot was a real byte flip on disk. Hack attempts were real calls refused by the Castle's quarantine gate.</p>
+<footer class="jga-brand-footer"><span>◆ JGA ENTERPRISES dba JAY’S GRAPHIC ARTS</span><span>BLACK + GOLD</span><span>Local only — no external action from this room.</span></footer>
 </body></html>"""
     (HERE / "test-room.html").write_text(html, encoding="utf-8")
 
