@@ -1,3 +1,14 @@
+// Test isolation (added 2026-11-24 — the same fix Copilot made on the HP):
+// the installer copies .env.example to .env, and its Supabase placeholders
+// are non-empty, so dotenv would load them and the server would report
+// configured=true. Setting these to the empty string BEFORE requiring the
+// server stops that: dotenv never overwrites a variable that is already
+// set, even to '', so the placeholders in .env cannot leak into the tests
+// and the suite always tests the local-json path.
+process.env.SUPABASE_URL = '';
+process.env.SUPABASE_SERVICE_ROLE_KEY = '';
+process.env.SUPABASE_ANON_KEY = '';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('../server');
@@ -385,5 +396,61 @@ test('sovereign memory endpoint remains local only', async () => {
     assert.equal(payload.inboundApiEnabled, false);
   } finally {
     await closeServer(server);
+  }
+});
+
+test('ledger reset archives the old ledger and starts a fresh genesis', async () => {
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'one-room-reset-test-'));
+  const storageFile = path.join(tmpDir, 'ledger.json');
+  const server = createServer({ storageFile });
+  try {
+    // Seed two events so there is something to archive.
+    const first = await server.request('/api/events', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'TEST_EVENT', details: 'before reset' }),
+    });
+    assert.equal(first.statusCode, 201);
+    const second = await server.request('/api/events', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'TEST_EVENT', details: 'before reset 2' }),
+    });
+    assert.equal(second.statusCode, 201);
+
+    // A wrong confirm is refused and changes nothing.
+    const wrong = await server.request('/api/ledger/reset', {
+      method: 'POST',
+      body: JSON.stringify({ confirm: 'yes' }),
+    });
+    assert.equal(wrong.statusCode, 400);
+
+    // The real reset archives the old chain and restarts at genesis.
+    const reset = await server.request('/api/ledger/reset', {
+      method: 'POST',
+      body: JSON.stringify({ confirm: 'RESET' }),
+    });
+    assert.equal(reset.statusCode, 200);
+    const payload = JSON.parse(reset.body);
+    assert.equal(payload.reset, true);
+    assert.equal(payload.events, 1);
+    assert.ok(payload.archived && payload.archived.startsWith('ledger-archive-'));
+    const archivePath = path.join(tmpDir, payload.archived);
+    assert.ok(fs.existsSync(archivePath));
+    const archived = JSON.parse(fs.readFileSync(archivePath, 'utf8'));
+    assert.equal(archived.length, 3); // genesis + 2 test events
+
+    // The live ledger is a fresh genesis, and new appends work after reset.
+    const listed = await server.request('/api/events');
+    assert.equal(JSON.parse(listed.body).ledger.length, 1);
+    const after = await server.request('/api/events', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'TEST_EVENT', details: 'after reset' }),
+    });
+    assert.equal(after.statusCode, 201);
+  } finally {
+    await closeServer(server);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
