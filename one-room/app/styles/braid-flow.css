@@ -1,0 +1,238 @@
+/* Braid Room flow diagram — JGA ENTERPRISES, BLACK + GOLD.
+   Colours here are STATE, not decoration: they are set from the live
+   /api/braid/verify result by scripts/braid-flow.js. Green is only ever
+   shown for a link the server just re-hashed and confirmed intact.
+   Palette reuses the brand golds from styles/jga-brand.css. */
+
+.braid-flow {
+  margin-top: 1rem;
+}
+
+/* ---- Legend ---- */
+.flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--jga-gold-line);
+  border-radius: 10px;
+  background: var(--jga-panel);
+  font-size: 0.9rem;
+  color: var(--jga-muted);
+}
+
+.flow-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.legend-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  border: 2px solid;
+  flex: none;
+}
+
+.legend-swatch--genesis { border-color: var(--jga-gold-bright); background: rgba(230, 194, 90, 0.25); }
+.legend-swatch--ok { border-color: var(--jga-pass); background: rgba(74, 222, 128, 0.15); }
+.legend-swatch--broken { border-color: var(--jga-fail); background: rgba(255, 138, 138, 0.15); }
+.legend-swatch--pending { border-color: #9a8f6a; background: rgba(154, 143, 106, 0.12); }
+
+/* ---- Flow canvas ---- */
+.flow-scroll {
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem 1rem;
+  border: 1px solid var(--jga-gold-line);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(230, 194, 90, 0.07), transparent 70%),
+    var(--jga-panel);
+  scrollbar-color: var(--jga-gold-deep) #111111;
+}
+
+.flow-scroll:focus-visible {
+  outline: 2px solid var(--jga-gold-bright);
+  outline-offset: 2px;
+}
+
+.flow-svg {
+  display: block;
+  min-width: 100%;
+}
+
+.flow-svg text {
+  font-family: inherit;
+  fill: var(--jga-text);
+}
+
+/* Node body */
+.bf-node {
+  cursor: pointer;
+}
+
+.bf-node rect.bf-node-body {
+  fill: #101010;
+  stroke: #9a8f6a;
+  stroke-width: 2;
+  rx: 10;
+}
+
+.bf-node:hover rect.bf-node-body,
+.bf-node:focus-visible rect.bf-node-body {
+  stroke-width: 3;
+}
+
+.bf-node:focus-visible {
+  outline: none;
+}
+
+.bf-node:focus-visible rect.bf-node-body {
+  stroke: var(--jga-gold-bright);
+}
+
+.bf-node--selected rect.bf-node-body {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 10px rgba(230, 194, 90, 0.35));
+}
+
+/* State colours — set by JS from the real verify result. */
+.bf-node--genesis rect.bf-node-body { stroke: var(--jga-gold); fill: rgba(230, 194, 90, 0.14); }
+.bf-node--ok rect.bf-node-body { stroke: var(--jga-pass); fill: rgba(74, 222, 128, 0.08); }
+.bf-node--broken rect.bf-node-body { stroke: var(--jga-fail); fill: rgba(255, 138, 138, 0.10); }
+.bf-node--pending rect.bf-node-body { stroke: #9a8f6a; stroke-dasharray: 6 4; }
+
+.bf-node-index {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  fill: var(--jga-gold-bright);
+}
+
+.bf-node--broken .bf-node-index { fill: var(--jga-fail); }
+.bf-node--ok .bf-node-index { fill: var(--jga-pass); }
+
+.bf-node-action {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.bf-node-hash {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  fill: var(--jga-muted);
+}
+
+.bf-node-state {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.bf-node--genesis .bf-node-state { fill: var(--jga-gold-bright); }
+.bf-node--ok .bf-node-state { fill: var(--jga-pass); }
+.bf-node--broken .bf-node-state { fill: var(--jga-fail); }
+.bf-node--pending .bf-node-state { fill: #c9b98a; }
+
+/* Links between nodes */
+.bf-link {
+  stroke-width: 3;
+  fill: none;
+}
+
+.bf-link--ok { stroke: var(--jga-pass); }
+.bf-link--broken { stroke: var(--jga-fail); stroke-dasharray: 8 5; }
+.bf-link--pending { stroke: #9a8f6a; stroke-dasharray: 3 5; }
+
+/* ---- Chain summary + freshness ---- */
+.flow-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: baseline;
+  margin: 0.9rem 0 0;
+  font-size: 0.92rem;
+  color: var(--jga-muted);
+}
+
+.flow-meta strong {
+  color: var(--jga-text);
+}
+
+.flow-updated {
+  margin-left: auto;
+}
+
+/* ---- Selected-event detail panel ---- */
+.flow-detail {
+  margin-top: 1.25rem;
+  border: 1px solid var(--jga-gold-line);
+  border-left: 4px solid var(--jga-gold);
+  border-radius: 10px;
+  background: var(--jga-panel);
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.flow-detail--ok { border-left-color: var(--jga-pass); }
+.flow-detail--broken { border-left-color: var(--jga-fail); }
+.flow-detail--pending { border-left-color: #9a8f6a; }
+
+.flow-detail h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.flow-detail .flow-detail-state {
+  margin: 0 0 0.9rem;
+  font-weight: 700;
+}
+
+.flow-detail dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr;
+  gap: 0.45rem 1rem;
+}
+
+.flow-detail dl > div {
+  display: contents;
+}
+
+.flow-detail dt {
+  color: var(--jga-muted);
+  font-weight: 600;
+}
+
+.flow-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-detail .hash-text {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.flow-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--jga-muted);
+}
+
+@media (max-width: 640px) {
+  .flow-detail dl {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .flow-detail dd {
+    margin-bottom: 0.5rem;
+  }
+
+  .flow-updated {
+    margin-left: 0;
+  }
+}

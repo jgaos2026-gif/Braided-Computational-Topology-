@@ -1,0 +1,185 @@
+/* JGA ENTERPRISES dba JAY'S GRAPHIC ARTS — BLACK + GOLD brand.
+   Single shared brand sheet for every room of the One Room package.
+   Palette (the only golds used anywhere in the package):
+     --jga-gold:        #e6c25a  (primary gold — accents, borders, headings)
+     --jga-gold-bright: #f5d76e  (bright gold — headings and links on black)
+     --jga-gold-deep:   #c9a227  (deep gold — rules, secondary accents)
+   Body copy is warm off-white (#f5f1e6) and muted copy is #d6cfba,
+   both readable on black. Gold is never used as thin body text on black.
+   Loaded AFTER each page's own stylesheet so these rules win ties. */
+
+:root {
+  --jga-black: #000000;
+  --jga-panel: #0a0a0a;
+  --jga-gold: #e6c25a;
+  --jga-gold-bright: #f5d76e;
+  --jga-gold-deep: #c9a227;
+  --jga-gold-line: #3a2f14;
+  --jga-text: #f5f1e6;
+  --jga-muted: #d6cfba;
+  --jga-pass: #4ade80;
+  --jga-fail: #ff8a8a;
+}
+
+body {
+  background: #000000;
+  color: var(--jga-text);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--jga-gold-bright);
+}
+
+a {
+  color: var(--jga-gold-bright);
+}
+
+/* ---- Shared brand header / footer (identical on every page) ---- */
+.jga-brand-bar,
+.jga-brand-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.65rem 1.25rem;
+  background: #000000;
+  color: var(--jga-text);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+}
+
+.jga-brand-bar {
+  border-bottom: 2px solid var(--jga-gold);
+}
+
+.jga-brand-footer {
+  border-top: 2px solid var(--jga-gold);
+  justify-content: space-between;
+}
+
+.jga-brand-mark {
+  color: var(--jga-gold);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.jga-brand-name {
+  color: var(--jga-gold-bright);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.jga-brand-dba {
+  color: var(--jga-muted);
+  font-weight: 600;
+}
+
+.jga-brand-scheme {
+  margin-left: auto;
+  border: 1px solid var(--jga-gold);
+  border-radius: 999px;
+  padding: 0.15rem 0.65rem;
+  color: var(--jga-gold-bright);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+}
+
+.jga-brand-footer span:last-child {
+  color: var(--jga-muted);
+}
+
+/* ---- Shared room navigation: gold current-room pill, black text ---- */
+.room-nav a[aria-current="page"] {
+  background: var(--jga-gold);
+  color: #000000;
+  border-color: transparent;
+}
+
+/* ---- Verdict colours with readable contrast on black ---- */
+.verdict-pass {
+  color: var(--jga-pass);
+  font-weight: 700;
+}
+
+.verdict-fail {
+  color: var(--jga-fail);
+  font-weight: 700;
+}
+
+.verdict-notrun {
+  color: var(--jga-gold-bright);
+  font-weight: 700;
+}
+
+/* ---- Full-screen game page (trench-city): slim overlay brand strips
+   so the brand header/footer do not push the 100%-height world around. ---- */
+.jga-brand-bar--game,
+.jga-brand-footer--game {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: 0.4rem 1rem;
+  font-size: 0.75rem;
+  background: rgba(0, 0, 0, 0.92);
+}
+
+.jga-brand-bar--game {
+  top: 0;
+}
+
+.jga-brand-footer--game {
+  bottom: 0;
+}
+
+.world-shell .top-hud {
+  top: 48px;
+}
+
+.world-shell .era-panel {
+  top: 126px;
+}
+
+.world-shell .player-hud {
+  bottom: 104px;
+}
+
+.world-shell .actions {
+  bottom: 48px;
+}
+
+.world-shell .touch-controls {
+  bottom: 48px;
+}
+
+.world-shell .legend {
+  bottom: 48px;
+}
+
+.world-shell .dialogue {
+  bottom: 56px;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .world-shell .era-panel {
+    top: auto;
+    bottom: 166px;
+  }
+
+  .world-shell .actions {
+    top: 116px;
+    bottom: auto;
+  }
+
+  .world-shell .player-hud {
+    bottom: 108px;
+  }
+
+  .world-shell .dialogue {
+    bottom: 112px;
+  }
+}
