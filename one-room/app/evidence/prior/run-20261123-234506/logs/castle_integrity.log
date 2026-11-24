@@ -1,0 +1,13 @@
+COMMAND: python3 -m unittest discover -s tests
+CWD: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/castle_integrity
+EXIT: 0
+
+--- stdout ---
+
+--- stderr ---
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 0.140s
+
+OK
+

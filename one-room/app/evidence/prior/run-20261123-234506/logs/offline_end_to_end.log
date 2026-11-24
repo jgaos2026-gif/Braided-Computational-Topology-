@@ -1,0 +1,16 @@
+COMMAND: bash run_offline.sh
+CWD: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end
+EXIT: 0
+
+--- stdout ---
+offline test: PASS
+evidence: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/EVIDENCE.md
+          /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/evidence.json
+
+--- stderr ---
+................
+----------------------------------------------------------------------
+Ran 16 tests in 0.003s
+
+OK
+

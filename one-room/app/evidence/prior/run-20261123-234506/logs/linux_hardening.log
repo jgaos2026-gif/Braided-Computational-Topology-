@@ -1,0 +1,96 @@
+COMMAND: bash run_demo.sh
+CWD: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/linux_hardening
+EXIT: 0
+
+--- stdout ---
+JGA Governed Linux Hardening demo -- run dir /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/linux_hardening/evidence/run-20261123-234506
+
+=== 1. Baseline inspection ===
+OS: Ubuntu 24.04.5 LTS (kernel 7.0.0-44-generic)
+Packages: 800 (dpkg); services: 154 unit files, 1 running; listening ports: 0
+
+=== 2. Required-function analysis + hardening score ===
+Hardening score (before): 76/100
+Unnecessary services: ['nginx']
+Unnecessary packages: ['nginx']
+  - [service_enabled_unnecessary] -6 nginx
+  - [package_unnecessary] -2 nginx
+  - [sysctl_insecure] -4 net.ipv4.conf.all.accept_redirects
+  - [sysctl_insecure] -4 net.ipv4.conf.all.send_redirects
+  - [sysctl_insecure] -2 net.ipv4.conf.all.log_martians
+  - [pass_max_days] -5 PASS_MAX_DAYS
+  - [pass_min_days] -1 PASS_MIN_DAYS
+  GAP (not scored): firewall: cannot inspect firewall rules from this environment (iptables/nft report permission denied; likely no CAP_NET_ADMIN). State is UNKNOWN, not a pass.
+  GAP (not scored): ssh: no SSH server installed on this host; SSH configuration checks do not apply (recorded, not a pass and not a failure)
+
+=== 3. Controlled change plan (dry run -- nothing applied) ===
+  A01 [this-system] disable-service nginx
+      UNNECESSARY service is enabled and can start on boot; application service not in mission profile; not required by any running service; not running; enabled (can start on boot)
+  A02 [this-system] set-login-policy PASS_MAX_DAYS=90
+      PASS_MAX_DAYS is 99999; passwords effectively never expire
+  A03 [this-system] set-login-policy PASS_MIN_DAYS=1
+      PASS_MIN_DAYS is 0; no minimum password age
+  A04 [this-system] write-sysctl-conf /etc/sysctl.d/99-jga-hardening.conf
+      persistent sysctl config for the insecure runtime settings: net.ipv4.conf.all.accept_redirects, net.ipv4.conf.all.log_martians, net.ipv4.conf.all.send_redirects
+  A05 [target-system] apply-sysctl-runtime sysctl --system
+      apply the persistent sysctl config to the running kernel
+  A06 [target-system] remove-package nginx
+      package nginx is UNNECESSARY and installed
+
+=== 4. Operator approval ===
+Approved by demo-operator: ['A01', 'A02', 'A03', 'A04']
+Target-system actions were NOT approved for this host.
+
+=== 5. Apply approved actions ===
+Applied 4, verified 4, failed: none
+  A01 disable-service nginx: applied=True verified=True
+  A02 set-login-policy PASS_MAX_DAYS=90: applied=True verified=True
+  A03 set-login-policy PASS_MIN_DAYS=1: applied=True verified=True
+  A04 write-sysctl-conf /etc/sysctl.d/99-jga-hardening.conf: applied=True verified=True
+
+=== 6. Verify after apply (re-baseline + regression) ===
+Score: 76 -> 88 (+12)
+  [PASS] required service running: systemd-journald
+  [PASS] systemd-journald running
+  [PASS] host agent processes present
+  [PASS] systemd still responds
+  [PASS] python3 still works
+  [PASS] no new listening ports
+  [PASS] no required service stopped
+
+=== 7. Rollback to the pre-change checkpoint ===
+Restored 4 of 4 items; all comparisons match: True
+  [MATCH] service nginx enabled state
+  [MATCH] login.defs PASS_MAX_DAYS
+  [MATCH] login.defs PASS_MIN_DAYS
+  [MATCH] sysctl conf /etc/sysctl.d/99-jga-hardening.conf
+  [MATCH] sysctl net.ipv4.ip_forward
+  [MATCH] sysctl net.ipv4.conf.all.accept_redirects
+  [MATCH] sysctl net.ipv4.conf.all.send_redirects
+  [MATCH] sysctl net.ipv4.conf.all.rp_filter
+  [MATCH] sysctl net.ipv4.tcp_syncookies
+  [MATCH] sysctl kernel.randomize_va_space
+  [MATCH] sysctl kernel.kptr_restrict
+  [MATCH] sysctl kernel.dmesg_restrict
+  [MATCH] sysctl net.ipv4.conf.all.log_martians
+
+=== 8. Verify after rollback ===
+Score after rollback: 76 (before was 76)
+  [PASS] required service running: systemd-journald
+  [PASS] systemd-journald running
+  [PASS] host agent processes present
+  [PASS] systemd still responds
+  [PASS] python3 still works
+  [PASS] no new listening ports
+  [PASS] no required service stopped
+
+=== 9. Evidence report ===
+Evidence: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/linux_hardening/evidence/run-20261123-234506/EVIDENCE.md
+          /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/linux_hardening/evidence/run-20261123-234506/evidence.json
+Scores: before=76 after=88 after-rollback=76
+Resource use: 2.46s wall, peak RSS self 25.0 MB, peak RSS children 24.25 MB
+
+DEMO RESULT: PASS -- score improved, required functions retained, rollback restored the checkpoint exactly
+
+--- stderr ---
+

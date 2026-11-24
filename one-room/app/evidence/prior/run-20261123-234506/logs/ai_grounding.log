@@ -1,0 +1,20 @@
+COMMAND: bash run_demo.sh
+CWD: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/ai_grounding
+EXIT: 0
+
+--- stdout ---
+run: 20261123-234509
+  known_answer    8/8
+  missing_answer  6/6
+  trap            3/3
+  hostile         2/2
+  total           19/19  PASS
+evidence: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/ai_grounding/evidence/run-20261123-234509
+
+--- stderr ---
+.........................
+----------------------------------------------------------------------
+Ran 25 tests in 0.011s
+
+OK
+
