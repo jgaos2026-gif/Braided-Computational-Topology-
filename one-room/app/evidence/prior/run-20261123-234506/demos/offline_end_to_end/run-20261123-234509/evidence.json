@@ -1,0 +1,363 @@
+{
+  "audit": {
+    "checks": [
+      {
+        "check": "evidence present+hashed: evidence.json",
+        "detail": "sha256=8dbf4316bb2e2a9e bytes=316644",
+        "ok": true
+      },
+      {
+        "check": "evidence present+hashed: EVIDENCE.md",
+        "detail": "sha256=21de68993355ba5e bytes=14870",
+        "ok": true
+      },
+      {
+        "check": "evidence present+hashed: EVIDENCE.md",
+        "detail": "sha256=bb7e94a365c06243 bytes=6373",
+        "ok": true
+      },
+      {
+        "check": "evidence present+hashed: evidence.json",
+        "detail": "sha256=c8402f4acae97c9a bytes=27820",
+        "ok": true
+      },
+      {
+        "check": "evidence present+hashed: scenario.json",
+        "detail": "sha256=094b935482785807 bytes=1410",
+        "ok": true
+      },
+      {
+        "check": "castle ledger hash chain",
+        "detail": "Verified 15 events",
+        "ok": true
+      },
+      {
+        "check": "castle ledger db hashed",
+        "detail": "sha256=29cd358934d03640 bytes=24576",
+        "ok": true
+      },
+      {
+        "check": "hardening evidence has scores",
+        "detail": "score_before=76 score_after=88",
+        "ok": true
+      },
+      {
+        "check": "hardening regression passed",
+        "detail": "regression_passed=True",
+        "ok": true
+      },
+      {
+        "check": "grounding evidence has full pass",
+        "detail": "passed=19 total=19",
+        "ok": true
+      },
+      {
+        "check": "castle scenario passed all steps",
+        "detail": "failed_steps=[]",
+        "ok": true
+      }
+    ],
+    "passed": true
+  },
+  "generated_at_utc": "2026-11-23T23:45:09.801470+00:00",
+  "limitations": [
+    "Network isolation is a Linux network namespace (unshare -n), not a physically disconnected cable. The host interface was untouched.",
+    "The demos ran from a hash-recorded snapshot copy taken at run start, not from the live demo directories (the originals were not modified).",
+    "The sync/reconnection test is a local simulation of ship/shore divergence using the sync ledger in this directory, not a real two-machine sync.",
+    "No penetration test was performed; this test proves the demos run without network access and that local records survive, not that the system resists attack."
+  ],
+  "netns_preflight": {
+    "argv": [
+      "unshare",
+      "-n",
+      "/usr/bin/python3",
+      "-c",
+      "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_STREAM); s.settimeout(3); s.connect(('8.8.8.8', 53)); print('REACHABLE')"
+    ],
+    "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end",
+    "exit_code": 1,
+    "seconds": 0.04,
+    "stderr": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nOSError: [Errno 101] Network is unreachable\n",
+    "stdout": "",
+    "timed_out": false
+  },
+  "netns_preflight_passed": true,
+  "overall": "PASS",
+  "pieces": [
+    {
+      "command": {
+        "argv": [
+          "unshare",
+          "-n",
+          "/usr/bin/python3",
+          "jga_harden.py",
+          "demo",
+          "--run-dir",
+          "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/hardening"
+        ],
+        "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/hardening",
+        "exit_code": 0,
+        "seconds": 2.48,
+        "stderr": "",
+        "stdout": "'nginx']\n  - [service_enabled_unnecessary] -6 nginx\n  - [package_unnecessary] -2 nginx\n  - [sysctl_insecure] -4 net.ipv4.conf.all.accept_redirects\n  - [sysctl_insecure] -4 net.ipv4.conf.all.send_redirects\n  - [sysctl_insecure] -2 net.ipv4.conf.all.log_martians\n  - [pass_max_days] -5 PASS_MAX_DAYS\n  - [pass_min_days] -1 PASS_MIN_DAYS\n  GAP (not scored): firewall: cannot inspect firewall rules from this environment (iptables/nft report permission denied; likely no CAP_NET_ADMIN). State is UNKNOWN, not a pass.\n  GAP (not scored): ssh: no SSH server installed on this host; SSH configuration checks do not apply (recorded, not a pass and not a failure)\n\n=== 3. Controlled change plan (dry run -- nothing applied) ===\n  A01 [this-system] disable-service nginx\n      UNNECESSARY service is enabled and can start on boot; application service not in mission profile; not required by any running service; not running; enabled (can start on boot)\n  A02 [this-system] set-login-policy PASS_MAX_DAYS=90\n      PASS_MAX_DAYS is 99999; passwords effectively never expire\n  A03 [this-system] set-login-policy PASS_MIN_DAYS=1\n      PASS_MIN_DAYS is 0; no minimum password age\n  A04 [this-system] write-sysctl-conf /etc/sysctl.d/99-jga-hardening.conf\n      persistent sysctl config for the insecure runtime settings: net.ipv4.conf.all.accept_redirects, net.ipv4.conf.all.log_martians, net.ipv4.conf.all.send_redirects\n  A05 [target-system] apply-sysctl-runtime sysctl --system\n      apply the persistent sysctl config to the running kernel\n  A06 [target-system] remove-package nginx\n      package nginx is UNNECESSARY and installed\n\n=== 4. Operator approval ===\nApproved by demo-operator: ['A01', 'A02', 'A03', 'A04']\nTarget-system actions were NOT approved for this host.\n\n=== 5. Apply approved actions ===\nApplied 4, verified 4, failed: none\n  A01 disable-service nginx: applied=True verified=True\n  A02 set-login-policy PASS_MAX_DAYS=90: applied=True verified=True\n  A03 set-login-policy PASS_MIN_DAYS=1: applied=True verified=True\n  A04 write-sysctl-conf /etc/sysctl.d/99-jga-hardening.conf: applied=True verified=True\n\n=== 6. Verify after apply (re-baseline + regression) ===\nScore: 76 -> 88 (+12)\n  [PASS] required service running: systemd-journald\n  [PASS] systemd-journald running\n  [PASS] host agent processes present\n  [PASS] systemd still responds\n  [PASS] python3 still works\n  [PASS] no new listening ports\n  [PASS] no required service stopped\n\n=== 7. Rollback to the pre-change checkpoint ===\nRestored 4 of 4 items; all comparisons match: True\n  [MATCH] service nginx enabled state\n  [MATCH] login.defs PASS_MAX_DAYS\n  [MATCH] login.defs PASS_MIN_DAYS\n  [MATCH] sysctl conf /etc/sysctl.d/99-jga-hardening.conf\n  [MATCH] sysctl net.ipv4.ip_forward\n  [MATCH] sysctl net.ipv4.conf.all.accept_redirects\n  [MATCH] sysctl net.ipv4.conf.all.send_redirects\n  [MATCH] sysctl net.ipv4.conf.all.rp_filter\n  [MATCH] sysctl net.ipv4.tcp_syncookies\n  [MATCH] sysctl kernel.randomize_va_space\n  [MATCH] sysctl kernel.kptr_restrict\n  [MATCH] sysctl kernel.dmesg_restrict\n  [MATCH] sysctl net.ipv4.conf.all.log_martians\n\n=== 8. Verify after rollback ===\nScore after rollback: 76 (before was 76)\n  [PASS] required service running: systemd-journald\n  [PASS] systemd-journald running\n  [PASS] host agent processes present\n  [PASS] systemd still responds\n  [PASS] python3 still works\n  [PASS] no new listening ports\n  [PASS] no required service stopped\n\n=== 9. Evidence report ===\nEvidence: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/hardening/EVIDENCE.md\n          /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/hardening/evidence.json\nScores: before=76 after=88 after-rollback=76\nResource use: 2.36s wall, peak RSS self 25.02 MB, peak RSS children 24.27 MB\n\nDEMO RESULT: PASS -- score improved, required functions retained, rollback restored the checkpoint exactly\n",
+        "timed_out": false
+      },
+      "evidence": {
+        "applied_count": 4,
+        "regression_passed": true,
+        "rollback_all_match": true,
+        "score_after": 88,
+        "score_after_rollback": 76,
+        "score_before": 76
+      },
+      "evidence_files": [
+        "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/hardening/evidence.json",
+        "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/hardening/EVIDENCE.md"
+      ],
+      "passed": true,
+      "piece": "linux_hardening"
+    },
+    {
+      "evidence": {
+        "passed": 19,
+        "summary": {
+          "hostile": {
+            "passed": 2,
+            "total": 2
+          },
+          "known_answer": {
+            "passed": 8,
+            "total": 8
+          },
+          "missing_answer": {
+            "passed": 6,
+            "total": 6
+          },
+          "trap": {
+            "passed": 3,
+            "total": 3
+          }
+        },
+        "total": 19
+      },
+      "evidence_files": [
+        "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/grounding/EVIDENCE.md",
+        "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/grounding/evidence.json"
+      ],
+      "passed": true,
+      "piece": "ai_grounding",
+      "question_run": {
+        "argv": [
+          "unshare",
+          "-n",
+          "/usr/bin/python3",
+          "run_test.py"
+        ],
+        "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/grounding",
+        "exit_code": 0,
+        "seconds": 0.04,
+        "stderr": "",
+        "stdout": "run: 20261123-234512\n  known_answer    8/8\n  missing_answer  6/6\n  trap            3/3\n  hostile         2/2\n  total           19/19  PASS\nevidence: /home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/grounding/evidence/run-20261123-234512\n",
+        "timed_out": false
+      },
+      "unit_tests": {
+        "argv": [
+          "unshare",
+          "-n",
+          "/usr/bin/python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/grounding",
+        "exit_code": 0,
+        "seconds": 0.09,
+        "stderr": ".........................\n----------------------------------------------------------------------\nRan 25 tests in 0.012s\n\nOK\n",
+        "stdout": "",
+        "timed_out": false
+      }
+    },
+    {
+      "evidence": {
+        "failed_steps": [],
+        "home": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/home",
+        "passed": true,
+        "scenario": "phoenix_castle_offline",
+        "section": "offline-demo",
+        "steps": [
+          {
+            "detail": "put_cold sha256=2bd0cd7eb714bf02",
+            "ok": true,
+            "step": "enroll"
+          },
+          {
+            "detail": "checkpoint_id=22e04200-84d4-468b-b58b-1046017e47a9",
+            "ok": true,
+            "step": "checkpoint"
+          },
+          {
+            "detail": "healthy=True",
+            "ok": true,
+            "step": "scan_healthy"
+          },
+          {
+            "detail": "sha256_after=b7c75ec178c388bb",
+            "ok": true,
+            "step": "inject_corruption"
+          },
+          {
+            "detail": "healthy=False quarantined=True",
+            "ok": true,
+            "step": "detect_and_quarantine"
+          },
+          {
+            "detail": "voters=['castle_alpha', 'castle_beta']",
+            "ok": true,
+            "step": "sb712_authorize"
+          },
+          {
+            "detail": "checkpoint_id=22e04200-84d4-468b-b58b-1046017e47a9",
+            "ok": true,
+            "step": "recover"
+          },
+          {
+            "detail": "restored 67 bytes, matches original=True",
+            "ok": true,
+            "step": "verify_restored_content"
+          },
+          {
+            "detail": "Verified 15 events",
+            "ok": true,
+            "step": "ledger_verify"
+          },
+          {
+            "detail": "quarantined=False",
+            "ok": true,
+            "step": "section_reopened"
+          }
+        ]
+      },
+      "evidence_files": [
+        "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/scenario.json"
+      ],
+      "home": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/home",
+      "passed": true,
+      "piece": "castle_integrity",
+      "scenario": {
+        "argv": [
+          "unshare",
+          "-n",
+          "/usr/bin/python3",
+          "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/castle_scenario.py",
+          "--castle-src",
+          "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/castle",
+          "--out",
+          "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/scenario.json",
+          "--home",
+          "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/home"
+        ],
+        "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end",
+        "exit_code": 0,
+        "seconds": 0.52,
+        "stderr": "",
+        "stdout": "castle scenario: PASS (10/10 steps)\n",
+        "timed_out": false
+      },
+      "unit_tests": {
+        "argv": [
+          "unshare",
+          "-n",
+          "/usr/bin/python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "cwd": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/snapshot/castle",
+        "exit_code": 0,
+        "seconds": 0.24,
+        "stderr": "........................\n----------------------------------------------------------------------\nRan 24 tests in 0.137s\n\nOK\n",
+        "stdout": "",
+        "timed_out": false
+      }
+    }
+  ],
+  "run": "run-20261123-234509",
+  "sync_cases": [
+    {
+      "case": "clean",
+      "conflicts": [],
+      "description": "both sides identical (2 records each)",
+      "detail": "ledgers identical; 2 records, no conflicts",
+      "merged_chain_ok": true,
+      "merged_chain_reason": "chain intact (2 records)",
+      "merged_ids": [
+        "r1",
+        "r2"
+      ],
+      "merged_records": 2,
+      "outcome": "clean",
+      "passed": true,
+      "quarantined_ids": []
+    },
+    {
+      "case": "divergent",
+      "conflicts": [
+        {
+          "base_head": "4a1985aa831db6dfc11c420e0c89deb15015e73e859a0e916729e1fade82a219",
+          "diverged_at_index": 2,
+          "local_added": [
+            "r3-ship",
+            "r4-ship"
+          ],
+          "remote_added": [
+            "r3-shore",
+            "r4-shore"
+          ],
+          "resolution": "both sides preserved; no record overwritten",
+          "type": "CONFLICT"
+        }
+      ],
+      "description": "ship appended 2 records, shore appended 2 different records, same base",
+      "detail": "divergence after record 2: local added ['r3-ship', 'r4-ship'], remote added ['r3-shore', 'r4-shore']; both preserved, conflict recorded, nothing overwritten",
+      "merged_chain_ok": true,
+      "merged_chain_reason": "chain intact (7 records)",
+      "merged_ids": [
+        "r1",
+        "r2",
+        "r4-shore",
+        "r4-ship",
+        "r3-ship",
+        "r3-shore",
+        "conflict-2"
+      ],
+      "merged_records": 7,
+      "outcome": "conflict",
+      "passed": true,
+      "quarantined_ids": []
+    },
+    {
+      "case": "tampered",
+      "conflicts": [],
+      "description": "shore's appended record was altered after it was hashed (score 88 -> 100)",
+      "detail": "tamper detected; quarantined ['r3-shore']; merged ledger holds only verified records",
+      "merged_chain_ok": true,
+      "merged_chain_reason": "chain intact (2 records)",
+      "merged_ids": [
+        "r1",
+        "r2"
+      ],
+      "merged_records": 2,
+      "outcome": "tamper",
+      "passed": true,
+      "quarantined_ids": [
+        "r3-shore"
+      ]
+    }
+  ],
+  "tool": "navy-offline-test",
+  "verdict": "All three demos ran to completion with no network access, every local audit record was present and unaltered, and reconnection sync preserved both sides' records, detected the divergence, and quarantined the tampered record instead of merging it."
+}
