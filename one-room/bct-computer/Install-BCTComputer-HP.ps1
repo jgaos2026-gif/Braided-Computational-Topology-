@@ -124,8 +124,16 @@ if (-not $SkipTests) {
   Write-Log 'Running the BCT Computer test suite from the repo copy ...'
   Push-Location $RepoRoot
   try {
-    & $python -m unittest discover -s tests -v 2>&1 | Tee-Object -FilePath (Join-Path $ScriptDir 'bct-tests.log')
-    if ($LASTEXITCODE -ne 0) { throw 'Tests failed; launch setup stopped.' }
+    # NOTE: unittest -v prints progress to stderr. Merging stderr into the
+    # pipeline (2>&1) turns each line into an ErrorRecord, and with
+    # $ErrorActionPreference = 'Stop' the first line kills this script
+    # even though the tests pass. Redirect stderr straight to the log
+    # file instead, then show it.
+    $testLog = Join-Path $ScriptDir 'bct-tests.log'
+    & $python -m unittest discover -s tests -v 2> $testLog
+    $testExit = $LASTEXITCODE
+    Get-Content $testLog | Write-Host
+    if ($testExit -ne 0) { throw 'Tests failed; launch setup stopped.' }
   } finally { Pop-Location }
   Write-Log 'Test suite passed. Full output: bct-tests.log'
 } else {
@@ -186,9 +194,14 @@ if (-not $ProofScript -or -not (Test-Path $ProofScript)) {
   $proofResult = @{ verdict = 'NOT RUN'; passed = $null; total = $null; reason = 'proof.py not found' }
 } else {
   Write-Log "Running proof test: $ProofScript"
-  $proofOut = & $python $ProofScript 2>&1
+  # Same stderr trap as Step 4: proof.py (or a Python warning) writing to
+  # stderr would kill this script under $ErrorActionPreference = 'Stop'
+  # if merged with 2>&1. Capture stdout in $proofOut, stderr to a file.
+  $proofErr = Join-Path $ScriptDir 'bct-proof.err.log'
+  $proofOut = & $python $ProofScript 2> $proofErr
   $proofExit = $LASTEXITCODE
   $proofOut | Out-String | Add-Content -Path $LogFile
+  if (Test-Path $proofErr) { Get-Content $proofErr | Out-String | Add-Content -Path $LogFile }
   $proofJson = Join-Path (Split-Path -Parent $ProofScript) 'proof.json'
   if ((Test-Path $proofJson) -and ($proofExit -eq 0)) {
     $proofData = Get-Content $proofJson -Raw | ConvertFrom-Json
