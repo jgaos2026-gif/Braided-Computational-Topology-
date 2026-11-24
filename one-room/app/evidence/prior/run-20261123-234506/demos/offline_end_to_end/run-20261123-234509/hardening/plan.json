@@ -1,0 +1,124 @@
+{
+  "actions": [
+    {
+      "approved": true,
+      "detail": {
+        "service": "nginx",
+        "was_running": false,
+        "was_state": "enabled"
+      },
+      "id": "A01",
+      "reason": "UNNECESSARY service is enabled and can start on boot; application service not in mission profile; not required by any running service; not running; enabled (can start on boot)",
+      "reversible_via": "systemctl enable nginx (re-enables it)",
+      "risk": "low: service is not running and nothing depends on it",
+      "scope": "this-system",
+      "status": "approved",
+      "target": "nginx",
+      "type": "disable-service"
+    },
+    {
+      "approved": true,
+      "detail": {
+        "file": "/etc/login.defs",
+        "key": "PASS_MAX_DAYS",
+        "new": "90",
+        "old": "99999"
+      },
+      "id": "A02",
+      "reason": "PASS_MAX_DAYS is 99999; passwords effectively never expire",
+      "reversible_via": "restore the recorded previous value in /etc/login.defs",
+      "risk": "low: affects only future password aging; does not change any existing password or lock any account",
+      "scope": "this-system",
+      "status": "approved",
+      "target": "PASS_MAX_DAYS=90",
+      "type": "set-login-policy"
+    },
+    {
+      "approved": true,
+      "detail": {
+        "file": "/etc/login.defs",
+        "key": "PASS_MIN_DAYS",
+        "new": "1",
+        "old": "0"
+      },
+      "id": "A03",
+      "reason": "PASS_MIN_DAYS is 0; no minimum password age",
+      "reversible_via": "restore the recorded previous value in /etc/login.defs",
+      "risk": "low: affects only future password changes",
+      "scope": "this-system",
+      "status": "approved",
+      "target": "PASS_MIN_DAYS=1",
+      "type": "set-login-policy"
+    },
+    {
+      "approved": true,
+      "detail": {
+        "file": "/etc/sysctl.d/99-jga-hardening.conf",
+        "values": {
+          "net.ipv4.conf.all.accept_redirects": "0",
+          "net.ipv4.conf.all.log_martians": "1",
+          "net.ipv4.conf.all.send_redirects": "0"
+        }
+      },
+      "id": "A04",
+      "reason": "persistent sysctl config for the insecure runtime settings: net.ipv4.conf.all.accept_redirects, net.ipv4.conf.all.log_martians, net.ipv4.conf.all.send_redirects",
+      "reversible_via": "delete /etc/sysctl.d/99-jga-hardening.conf",
+      "risk": "low: writes a config file only; does not change any runtime value on this host (runtime sysctl writes are blocked here)",
+      "scope": "this-system",
+      "status": "approved",
+      "target": "/etc/sysctl.d/99-jga-hardening.conf",
+      "type": "write-sysctl-conf"
+    },
+    {
+      "approved": false,
+      "detail": {
+        "blocked_here": "runtime sysctl writes are denied in this container (permission denied on key)",
+        "keys": [
+          "net.ipv4.conf.all.accept_redirects",
+          "net.ipv4.conf.all.log_martians",
+          "net.ipv4.conf.all.send_redirects"
+        ]
+      },
+      "id": "A05",
+      "reason": "apply the persistent sysctl config to the running kernel",
+      "reversible_via": "write the previous values back with sysctl -w",
+      "risk": "medium: changes kernel networking behaviour; must be done on a target system with sysctl write access, not here",
+      "scope": "target-system",
+      "status": "proposed",
+      "target": "sysctl --system",
+      "type": "apply-sysctl-runtime"
+    },
+    {
+      "approved": false,
+      "detail": {
+        "package": "nginx"
+      },
+      "id": "A06",
+      "reason": "package nginx is UNNECESSARY and installed",
+      "reversible_via": "reinstall the package from the distro repository",
+      "risk": "medium: package removal needs a snapshot and a dependency check on the target system; forbidden on this shared VM",
+      "scope": "target-system",
+      "status": "proposed",
+      "target": "nginx",
+      "type": "remove-package"
+    }
+  ],
+  "approval": {
+    "approved_action_ids": [
+      "A01",
+      "A02",
+      "A03",
+      "A04"
+    ],
+    "approved_at_utc": "2026-11-23T23:45:10Z",
+    "note": "Operator approval recorded. Only approved 'this-system' actions will be applied.",
+    "operator": "demo-operator"
+  },
+  "baseline_sha256": "d8d23b93422ae0c054e7fe6b06141a2b12bf169c79285e6486da8c58cdaa000b",
+  "created_at_utc": "2026-11-23T23:45:10Z",
+  "note": "Actions with scope 'target-system' are never applied by this tool on this host. Actions with scope 'this-system' are applied only after explicit operator approval.",
+  "profile_name": "jga-demo-edge-node-ubuntu-24.04",
+  "score_before": 76,
+  "tool": "jga_harden",
+  "tool_version": "1.1.0"
+}

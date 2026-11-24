@@ -1,0 +1,10 @@
+{
+  "note": "ru_maxrss is the peak resident set size in KB (Linux). Children is the peak of any single child process (systemctl/ss/find), not their sum.",
+  "peak_rss_kb_children": 24848,
+  "peak_rss_kb_self": 25616,
+  "peak_rss_mb_children": 24.27,
+  "peak_rss_mb_self": 25.02,
+  "system_cpu_seconds": 0.05,
+  "user_cpu_seconds": 0.15,
+  "wall_seconds": 2.36
+}

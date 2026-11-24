@@ -1,0 +1,1636 @@
+{
+  "analyzed_at_utc": "2026-11-23T23:45:10Z",
+  "benchmark_map": {
+    "exposed_port": {
+      "cis": [
+        "2.1.22 Ensure only approved services are listening on a network interface"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "package_unnecessary": {
+      "cis": [
+        "2.1.x per service; 2.2.4 Ensure telnet client is not installed"
+      ],
+      "note": "STIG IDs for other packages not verified -- not mapped.",
+      "stig": [
+        "telnet: V-270647; rsh-server: V-270648 (STIG-IDs not verified)"
+      ]
+    },
+    "pass_max_days": {
+      "cis": [
+        "5.4.1.1 Ensure password expiration is configured"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "pass_min_days": {
+      "cis": [
+        "5.4.1 Configure shadow password suite parameters (specific sub-control for minimum password age not verified in v1.0.0)"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "root_cron_risk": {
+      "cis": [
+        "2.4.1.2 permissions on /etc/crontab; 2.4.1.7 permissions on /etc/cron.d; 2.4.1.8 crontab restricted to authorized users; 2.4.2.1 at restricted to authorized users"
+      ],
+      "note": "STIG control IDs not verified -- not mapped.",
+      "stig": []
+    },
+    "sensitive_file_perms": {
+      "cis": [
+        "/etc/passwd: 7.1.1; /etc/shadow: 7.1.5; /etc/gshadow: 7.1.7; /etc/group: 7.1.3 (by sequence in the v1.0.0 table); /etc/ssh/sshd_config: 5.1.1; SSH private host keys: 5.1.2; SSH public host keys: 5.1.3"
+      ],
+      "note": "STIG control IDs not verified -- not mapped.",
+      "stig": []
+    },
+    "service_enabled_unnecessary": {
+      "cis": [
+        "2.1.x per service (2.1.18 web server, 2.1.2 avahi, 2.1.14 samba, 2.1.6 ftp server, 2.1.4 DNS server, 2.1.3 dhcp server, 2.1.7 ldap server, 2.1.9 nfs, 2.1.12 rpcbind, 2.1.15 snmp, 2.1.16 tftp, 2.1.21 MTA local-only)"
+      ],
+      "note": "STIG IDs for other services not verified -- not mapped.",
+      "stig": [
+        "telnet: V-270647 (must not have the telnet package installed); rsh-server: V-270648 (STIG-IDs not verified)"
+      ]
+    },
+    "service_running_unnecessary": {
+      "cis": [
+        "2.1.x per service (same as service_enabled_unnecessary)"
+      ],
+      "note": "STIG IDs for other services not verified -- not mapped.",
+      "stig": [
+        "telnet: V-270647; rsh-server: V-270648 (STIG-IDs not verified)"
+      ]
+    },
+    "sshd_password_auth": {
+      "cis": [
+        "No direct control in CIS Ubuntu 24.04 v1.0.0 (related: 5.1.4 Ensure sshd access is configured)"
+      ],
+      "note": "JGA check. STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "sshd_permit_empty": {
+      "cis": [
+        "5.1.19 Ensure sshd PermitEmptyPasswords is disabled"
+      ],
+      "note": "",
+      "stig": [
+        "V-270717 -- must not allow unattended or automatic login via SSH (STIG-ID not verified)"
+      ]
+    },
+    "sshd_permit_root": {
+      "cis": [
+        "5.1.20 Ensure sshd PermitRootLogin is disabled"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "sshd_weak_crypto": {
+      "cis": [
+        "5.1.6 Ensure sshd Ciphers are configured; 5.1.12 Ensure sshd KexAlgorithms is configured; 5.1.15 Ensure sshd MACs are configured"
+      ],
+      "note": "",
+      "stig": [
+        "UBTU-24-100820 (V-270667, SV-270667) -- SSH daemon must use FIPS-approved algorithms"
+      ]
+    },
+    "sysctl_insecure": {
+      "cis": [
+        "ip_forward: 3.3.1.1; send_redirects: 3.3.1.4; accept_redirects: 3.3.1.8; rp_filter: 3.3.1.12; log_martians: 3.3.1.16; tcp_syncookies: 3.3.1.18; randomize_va_space: 1.5.1",
+        "kptr_restrict, dmesg_restrict: no numbered control verified in CIS v1.0.0 (kernel hardening, related to section 1.5 Additional Process Hardening)"
+      ],
+      "note": "STIG control IDs not verified -- not mapped.",
+      "stig": []
+    },
+    "unexpected_suid": {
+      "cis": [
+        "7.1.13 Ensure SUID and SGID files are reviewed"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "unnecessary_service_listening": {
+      "cis": [
+        "2.1.22 Ensure only approved services are listening on a network interface",
+        "2.1.x per service (e.g. 2.1.18 web server, 2.1.2 avahi, 2.1.14 samba, 2.1.6 ftp server, 2.1.4 DNS server)"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    },
+    "world_writable": {
+      "cis": [
+        "7.1.11 Ensure world writable files and directories are secured"
+      ],
+      "note": "STIG control ID not verified -- not mapped.",
+      "stig": []
+    }
+  },
+  "deduction": 24,
+  "deduction_by_code": {
+    "package_unnecessary": 2,
+    "pass_max_days": 5,
+    "pass_min_days": 1,
+    "service_enabled_unnecessary": 6,
+    "sysctl_insecure": 10
+  },
+  "findings": [
+    {
+      "code": "service_enabled_unnecessary",
+      "evidence": "application service not in mission profile; not required by any running service; not running; enabled (can start on boot)",
+      "target": "nginx",
+      "weight": 6
+    },
+    {
+      "code": "package_unnecessary",
+      "evidence": "on unnecessary-package list and not in mission profile",
+      "target": "nginx",
+      "weight": 2
+    },
+    {
+      "code": "sysctl_insecure",
+      "evidence": "runtime value is 1, expected 0",
+      "target": "net.ipv4.conf.all.accept_redirects",
+      "weight": 4
+    },
+    {
+      "code": "sysctl_insecure",
+      "evidence": "runtime value is 1, expected 0",
+      "target": "net.ipv4.conf.all.send_redirects",
+      "weight": 4
+    },
+    {
+      "code": "sysctl_insecure",
+      "evidence": "runtime value is 0, expected 1",
+      "target": "net.ipv4.conf.all.log_martians",
+      "weight": 2
+    },
+    {
+      "code": "pass_max_days",
+      "evidence": "PASS_MAX_DAYS is 99999 (passwords effectively never expire)",
+      "target": "PASS_MAX_DAYS",
+      "weight": 5
+    },
+    {
+      "code": "pass_min_days",
+      "evidence": "PASS_MIN_DAYS is 0 (no minimum password age)",
+      "target": "PASS_MIN_DAYS",
+      "weight": 1
+    }
+  ],
+  "gaps": [
+    "firewall: cannot inspect firewall rules from this environment (iptables/nft report permission denied; likely no CAP_NET_ADMIN). State is UNKNOWN, not a pass.",
+    "ssh: no SSH server installed on this host; SSH configuration checks do not apply (recorded, not a pass and not a failure)"
+  ],
+  "missing_required_services": [],
+  "package_classifications": {
+    "nginx": {
+      "classification": "UNNECESSARY",
+      "reason": "on unnecessary-package list and not in mission profile"
+    }
+  },
+  "port_services": [],
+  "profile_name": "jga-demo-edge-node-ubuntu-24.04",
+  "retained_required_services": [
+    "systemd-journald"
+  ],
+  "review_services": [
+    "apt-news",
+    "autovt@",
+    "console-getty",
+    "container-getty@",
+    "cryptdisks",
+    "cryptdisks-early",
+    "dbus-org.freedesktop.hostname1",
+    "dbus-org.freedesktop.import1",
+    "dbus-org.freedesktop.locale1",
+    "dbus-org.freedesktop.login1",
+    "dbus-org.freedesktop.machine1",
+    "dbus-org.freedesktop.portable1",
+    "dbus-org.freedesktop.timedate1",
+    "debug-shell",
+    "e2scrub@",
+    "e2scrub_fail@",
+    "emergency",
+    "esm-cache",
+    "getty-static",
+    "hatch-execd",
+    "home-assistant",
+    "home-assistant-ensure",
+    "home-assistant-prepare",
+    "hwclock",
+    "initrd-cleanup",
+    "initrd-parse-etc",
+    "initrd-switch-root",
+    "initrd-udevadm-cleanup-db",
+    "kmod",
+    "kmod-static-nodes",
+    "ldconfig",
+    "modprobe@",
+    "netplan-ovs-cleanup",
+    "nftables",
+    "pam_namespace",
+    "procps",
+    "quotaon",
+    "rc-local",
+    "rescue",
+    "rsync",
+    "serial-getty@",
+    "sudo",
+    "syslog",
+    "system-update-cleanup",
+    "systemd-ask-password-console",
+    "systemd-ask-password-wall",
+    "systemd-backlight@",
+    "systemd-battery-check",
+    "systemd-binfmt",
+    "systemd-boot-check-no-failures",
+    "systemd-bsod",
+    "systemd-confext",
+    "systemd-exit",
+    "systemd-firstboot",
+    "systemd-fsck-root",
+    "systemd-fsck@",
+    "systemd-fsckd",
+    "systemd-growfs-root",
+    "systemd-growfs@",
+    "systemd-halt",
+    "systemd-hibernate",
+    "systemd-hibernate-resume",
+    "systemd-hwdb-update",
+    "systemd-hybrid-sleep",
+    "systemd-importd",
+    "systemd-initctl",
+    "systemd-journal-catalog-update",
+    "systemd-journal-flush",
+    "systemd-kexec",
+    "systemd-machine-id-commit",
+    "systemd-network-generator",
+    "systemd-networkd-wait-online",
+    "systemd-networkd-wait-online@",
+    "systemd-nspawn@",
+    "systemd-pcrextend@",
+    "systemd-pcrfs-root",
+    "systemd-pcrfs@",
+    "systemd-pcrlock-file-system",
+    "systemd-pcrlock-firmware-code",
+    "systemd-pcrlock-firmware-config",
+    "systemd-pcrlock-machine-id",
+    "systemd-pcrlock-make-policy",
+    "systemd-pcrlock-secureboot-authority",
+    "systemd-pcrlock-secureboot-policy",
+    "systemd-pcrmachine",
+    "systemd-pcrphase",
+    "systemd-pcrphase-initrd",
+    "systemd-pcrphase-sysinit",
+    "systemd-poweroff",
+    "systemd-quotacheck",
+    "systemd-reboot",
+    "systemd-repart",
+    "systemd-rfkill",
+    "systemd-soft-reboot",
+    "systemd-storagetm",
+    "systemd-suspend",
+    "systemd-suspend-then-hibernate",
+    "systemd-sysext",
+    "systemd-sysext@",
+    "systemd-sysupdate",
+    "systemd-sysupdate-reboot",
+    "systemd-time-wait-sync",
+    "systemd-tmpfiles-setup-dev",
+    "systemd-tmpfiles-setup-dev-early",
+    "systemd-tpm2-setup",
+    "systemd-tpm2-setup-early",
+    "systemd-udev-settle",
+    "systemd-udev-trigger",
+    "systemd-update-done",
+    "systemd-update-utmp-runlevel",
+    "systemd-volatile-root",
+    "tigervncserver@",
+    "udev",
+    "unattended-upgrades",
+    "user-runtime-dir@",
+    "user@",
+    "vmtouch",
+    "x11-common"
+  ],
+  "score": 76,
+  "scoring_rules": {
+    "exposed_port": {
+      "cap": 25,
+      "desc": "per non-loopback listening port not in the mission profile",
+      "weight": 5
+    },
+    "package_unnecessary": {
+      "cap": 10,
+      "desc": "per installed package on the unnecessary list",
+      "weight": 2
+    },
+    "pass_max_days": {
+      "desc": "PASS_MAX_DAYS > 90 (passwords effectively never expire)",
+      "weight": 5
+    },
+    "pass_min_days": {
+      "desc": "PASS_MIN_DAYS < 1 (no minimum password age)",
+      "weight": 1
+    },
+    "root_cron_risk": {
+      "cap": 12,
+      "desc": "per risky root cron/at entry (world-writable target, missing target) or world-writable cron file",
+      "weight": 4
+    },
+    "sensitive_file_perms": {
+      "cap": 16,
+      "desc": "per sensitive file with incorrect permissions or non-root owner (passwd, shadow, gshadow, group, sshd_config, SSH host keys)",
+      "weight": 4
+    },
+    "service_enabled_unnecessary": {
+      "cap": 18,
+      "desc": "per enabled service classified UNNECESSARY",
+      "weight": 6
+    },
+    "service_running_unnecessary": {
+      "cap": 24,
+      "desc": "per running service classified UNNECESSARY",
+      "weight": 8
+    },
+    "sshd_password_auth": {
+      "desc": "SSH server permits password authentication",
+      "weight": 3
+    },
+    "sshd_permit_empty": {
+      "desc": "SSH server permits empty passwords",
+      "weight": 5
+    },
+    "sshd_permit_root": {
+      "desc": "SSH server permits root login",
+      "weight": 5
+    },
+    "sshd_weak_crypto": {
+      "desc": "SSH server configured with a known-weak cipher, MAC, or key-exchange algorithm",
+      "weight": 3
+    },
+    "sysctl_insecure": {
+      "desc": "per kernel/network setting whose runtime value is insecure",
+      "weight": "per-key (see SYSCTL_EXPECTED)"
+    },
+    "unexpected_suid": {
+      "cap": 15,
+      "desc": "per SUID/SGID binary not on the standard allowlist",
+      "weight": 3
+    },
+    "unnecessary_service_listening": {
+      "cap": 15,
+      "desc": "per listening port owned by a service classified UNNECESSARY",
+      "weight": 3
+    },
+    "world_writable": {
+      "cap": 10,
+      "desc": "per world-writable file under /etc, /usr/bin, /usr/sbin",
+      "weight": 2
+    }
+  },
+  "service_classifications": {
+    "apt-daily": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "apt-daily-upgrade": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "apt-news": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "autovt@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "console-getty": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "enabled-runtime"
+    },
+    "console-setup": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "container-getty@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "cryptdisks": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "masked"
+    },
+    "cryptdisks-early": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "masked"
+    },
+    "dbus": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "dbus-org.freedesktop.hostname1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.import1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.locale1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.login1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.machine1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.portable1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "dbus-org.freedesktop.timedate1": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "debug-shell": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "dmesg": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "dpkg-db-backup": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "e2scrub@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "e2scrub_all": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "e2scrub_fail@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "e2scrub_reap": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "emergency": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "esm-cache": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "fstrim": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "getty-static": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "getty@": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "hatch-ca-trust": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "hatch-execd": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "home-assistant": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "home-assistant-ensure": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "home-assistant-prepare": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "hwclock": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "masked"
+    },
+    "initrd-cleanup": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "initrd-parse-etc": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "initrd-switch-root": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "initrd-udevadm-cleanup-db": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "keyboard-setup": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "kmod": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "kmod-static-nodes": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "ldconfig": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "modprobe@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "motd-news": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "netplan-ovs-cleanup": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "enabled-runtime"
+    },
+    "nftables": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "nginx": {
+      "classification": "UNNECESSARY",
+      "reasons": [
+        "application service not in mission profile",
+        "not required by any running service",
+        "not running",
+        "enabled (can start on boot)"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "pam_namespace": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "procps": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "quotaon": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "rc-local": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "rescue": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "rsync": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "rsyslog": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "serial-getty@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "setvtrgb": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "sudo": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "masked"
+    },
+    "syslog": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "system-update-cleanup": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-ask-password-console": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-ask-password-wall": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-backlight@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-battery-check": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-binfmt": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-boot-check-no-failures": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-bsod": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-confext": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-exit": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-firstboot": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-fsck-root": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-fsck@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-fsckd": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-growfs-root": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-growfs@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-halt": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-hibernate": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-hibernate-resume": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-hostnamed": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-hwdb-update": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-hybrid-sleep": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-importd": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-initctl": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-journal-catalog-update": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-journal-flush": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-journald": {
+      "classification": "REQUIRED",
+      "reasons": [
+        "in mission profile required_services"
+      ],
+      "running": true,
+      "state": "static"
+    },
+    "systemd-journald@": {
+      "classification": "REQUIRED",
+      "reasons": [
+        "in mission profile required_services"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-kexec": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-localed": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-logind": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-machine-id-commit": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-machined": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-modules-load": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-network-generator": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-networkd": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-networkd-wait-online": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-networkd-wait-online@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-nspawn@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrextend@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrfs-root": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrfs@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrlock-file-system": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-firmware-code": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-firmware-config": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-machine-id": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-make-policy": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-secureboot-authority": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrlock-secureboot-policy": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-pcrmachine": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrphase": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrphase-initrd": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pcrphase-sysinit": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-portabled": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-poweroff": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-pstore": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled"
+    },
+    "systemd-quotacheck": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-random-seed": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-reboot": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-remount-fs": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "enabled-runtime"
+    },
+    "systemd-repart": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-rfkill": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-soft-reboot": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-storagetm": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-suspend": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-suspend-then-hibernate": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-sysctl": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-sysext": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-sysext@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-sysupdate": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "indirect"
+    },
+    "systemd-sysupdate-reboot": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "indirect"
+    },
+    "systemd-sysusers": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-time-wait-sync": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "systemd-timedated": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tmpfiles-clean": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tmpfiles-setup": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tmpfiles-setup-dev": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tmpfiles-setup-dev-early": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tpm2-setup": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-tpm2-setup-early": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-udev-settle": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-udev-trigger": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-udevd": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-update-done": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-update-utmp": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-update-utmp-runlevel": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-user-sessions": {
+      "classification": "RETAIN",
+      "reasons": [
+        "base OS service"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "systemd-volatile-root": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "tigervncserver@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "disabled"
+    },
+    "udev": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "alias"
+    },
+    "unattended-upgrades": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "user-runtime-dir@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "user@": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "static"
+    },
+    "vmtouch": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "generated"
+    },
+    "x11-common": {
+      "classification": "REVIEW",
+      "reasons": [
+        "not in mission profile and not a known application service; needs operator judgement"
+      ],
+      "running": false,
+      "state": "masked"
+    }
+  },
+  "unnecessary_packages": [
+    "nginx"
+  ],
+  "unnecessary_services": [
+    "nginx"
+  ]
+}
