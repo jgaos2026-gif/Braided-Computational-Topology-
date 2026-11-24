@@ -1,0 +1,10 @@
+BCT Computer install source
+Repo: https://github.com/jgaos2026-gif/Braided-Computational-Topology-
+Branch: main
+Commit: c1c54356eace0470a5064c952dc28cf070283a05 (short c1c5435)
+Commit note: test fix, Nov 23 2026 — tests/test_supabase_memory.py, 2 lines (PAGE_VERIFIED -> PAGE_VERIFIED_COLD_ARCHIVED). Production code untouched.
+Suite verified from this exact copy on the build VM, Nov 23 2026: 73 passed in 0.64s (python3 -m unittest discover -s tests).
+Downloaded read-only (ZIP) Nov 23 19:57 CST. No push was made.
+Excluded from this shipped copy (recorded, not hidden):
+- .pytest_cache, __pycache__, .github (caches / CI config, not needed to install)
+- braid_field_engine.py (Field Engine batch campaign runner — part of the repo, out of Navy scope, imported by no test; not installed, not run)
