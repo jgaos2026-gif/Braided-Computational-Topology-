@@ -1,14 +1,14 @@
 {
   "label": "AUTOMATED ADVERSARIAL SELF-TEST -- not an independent red-team pen test. A real independent pen test is still not done.",
   "suite": "One Room automated adversarial self-test",
-  "started": "2026-11-24T03:02:47.878767Z",
-  "finished": "2026-11-24T03:02:49.798447Z",
+  "started": "2026-11-24T05:50:14.791187Z",
+  "finished": "2026-11-24T05:50:17.104439Z",
   "host": "htch-runtime",
   "python": "3.12.3",
   "node": "v24.22.1",
   "port": 3441,
   "app_dir": "/home/hatch/workspace/hp-one-room-apps/app",
-  "copy_dir": "/tmp/redteam-pqow11bx/app-copy (removed after run)",
+  "copy_dir": "/tmp/redteam-_wy_34ns/app-copy (removed after run)",
   "skip_proof_run": false,
   "overall": "PASS",
   "summary": {
@@ -30,7 +30,7 @@
         {
           "name": "verify_intact_before_tamper",
           "verdict": "PASS",
-          "detail": "verify before tamper: {'verdict': 'intact', 'eventCount': 2, 'links': [{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124030249-0002', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': False}], 'brokenCount': 0, 'legacyCount': 1, 'source': 'local-json'}"
+          "detail": "verify before tamper: {'verdict': 'intact', 'eventCount': 2, 'links': [{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124055016-0002', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': False}], 'brokenCount': 0, 'legacyCount': 1, 'source': 'local-json'}"
         },
         {
           "name": "verify_broken_after_tamper",
@@ -40,7 +40,7 @@
         {
           "name": "tampered_link_flagged_only",
           "verdict": "PASS",
-          "detail": "link[1] flagged hashOk=False, earlier links intact=True; links=[{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124030249-0002', 'hashOk': False, 'linkOk': True, 'ok': False, 'legacy': False}]"
+          "detail": "link[1] flagged hashOk=False, earlier links intact=True; links=[{'index': 0, 'id': 'JGAOS-GENESIS-0001', 'hashOk': True, 'linkOk': True, 'ok': True, 'legacy': True}, {'index': 1, 'id': 'JGAOS-20261124055016-0002', 'hashOk': False, 'linkOk': True, 'ok': False, 'legacy': False}]"
         },
         {
           "name": "verify_intact_after_restore",
@@ -169,7 +169,7 @@
         {
           "name": "server_alive_after_fuzz",
           "verdict": "PASS",
-          "detail": "GET /api/health after fuzzing -> HTTP 200 {'ok': True, 'service': 'jgaos-control-room', 'uptime': '0.59', 'backend': {'provider': 'local-json', 'configured': False, 'missing': ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], 'serviceRoleKeyServerOnly': True, 'table': 'proof_events', 'serving': 'local-json', 'reachable': None, 'lastWrite': None, 'lastRead': None, 'mirrorBehind': False, 'mirrorSynced': False}, 'immune': {'scope': 'detection-and-quarantine-only', 'spineIsLedgerOfRecord': True, 'fabricSelfTest': {'state': 'not-run', 'ran': False, 'total': None, 'passed': None, 'failed': None, 'durationMs': 200, 'reason': 'fabric self-test did not complete: raceback (most recent call last):\\n  File \"/home/hatch/workspace/bct/integrity-fabric-v4/jga_universal_integrity_fabric_v4_1_1__11_zj45.py\", line 70, in <module>\\n    raise ImportError(\\nImportError: JGA fabric v4 requires the \\'cryptography\\' package (Ed25519). Refusing to fall back to a weaker scheme.\\n'}, 'detection': {'at': '2026-11-24T03:02:49.658Z', 'state': 'healthy', 'eventCount': 9, 'brokenCount': 0, 'brokenIndices': [], 'legacyCount': 1, 'quarantined': False}, 'quarantined': False, 'quarantineReason': None, 'quarantinedAt': N"
+          "detail": "GET /api/health after fuzzing -> HTTP 200 {'ok': True, 'service': 'jgaos-control-room', 'uptime': '0.56', 'backend': {'provider': 'local-json', 'configured': False, 'missing': ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], 'serviceRoleKeyServerOnly': True, 'table': 'proof_events', 'serving': 'local-json', 'reachable': None, 'lastWrite': None, 'lastRead': None, 'mirrorBehind': False, 'mirrorSynced': False}, 'immune': {'scope': 'detection-and-quarantine-only', 'spineIsLedgerOfRecord': True, 'fabricSelfTest': {'state': 'not-run', 'ran': False, 'total': None, 'passed': None, 'failed': None, 'durationMs': 134, 'reason': 'fabric self-test did not complete: raceback (most recent call last):\\n  File \"/home/hatch/workspace/bct/integrity-fabric-v4/jga_universal_integrity_fabric_v4_1_1__11_zj45.py\", line 70, in <module>\\n    raise ImportError(\\nImportError: JGA fabric v4 requires the \\'cryptography\\' package (Ed25519). Refusing to fall back to a weaker scheme.\\n'}, 'detection': {'at': '2026-11-24T05:50:17.008Z', 'state': 'healthy', 'eventCount': 9, 'brokenCount': 0, 'brokenIndices': [], 'legacyCount': 1, 'quarantined': False}, 'quarantined': False, 'quarantineReason': None, 'quarantinedAt': N"
         },
         {
           "name": "valid_request_after_fuzz",
@@ -191,7 +191,7 @@
         {
           "name": "checkpoint_before_attack",
           "verdict": "PASS",
-          "detail": "checkpoint 46363f28-d6a4-4235-b915-30d50ac9d37f"
+          "detail": "checkpoint 5f1a0539-0708-473d-b78f-f187ec94eb9f"
         },
         {
           "name": "corruption_detected_and_quarantined",
