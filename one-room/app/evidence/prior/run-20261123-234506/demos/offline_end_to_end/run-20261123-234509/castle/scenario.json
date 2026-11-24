@@ -1,0 +1,59 @@
+{
+  "failed_steps": [],
+  "home": "/home/hatch/workspace/navy-combined-runner/runs/run-20261123-234506/snapshot/offline_end_to_end/runs/run-20261123-234509/castle/home",
+  "passed": true,
+  "scenario": "phoenix_castle_offline",
+  "section": "offline-demo",
+  "steps": [
+    {
+      "detail": "put_cold sha256=2bd0cd7eb714bf02",
+      "ok": true,
+      "step": "enroll"
+    },
+    {
+      "detail": "checkpoint_id=22e04200-84d4-468b-b58b-1046017e47a9",
+      "ok": true,
+      "step": "checkpoint"
+    },
+    {
+      "detail": "healthy=True",
+      "ok": true,
+      "step": "scan_healthy"
+    },
+    {
+      "detail": "sha256_after=b7c75ec178c388bb",
+      "ok": true,
+      "step": "inject_corruption"
+    },
+    {
+      "detail": "healthy=False quarantined=True",
+      "ok": true,
+      "step": "detect_and_quarantine"
+    },
+    {
+      "detail": "voters=['castle_alpha', 'castle_beta']",
+      "ok": true,
+      "step": "sb712_authorize"
+    },
+    {
+      "detail": "checkpoint_id=22e04200-84d4-468b-b58b-1046017e47a9",
+      "ok": true,
+      "step": "recover"
+    },
+    {
+      "detail": "restored 67 bytes, matches original=True",
+      "ok": true,
+      "step": "verify_restored_content"
+    },
+    {
+      "detail": "Verified 15 events",
+      "ok": true,
+      "step": "ledger_verify"
+    },
+    {
+      "detail": "quarantined=False",
+      "ok": true,
+      "step": "section_reopened"
+    }
+  ]
+}
