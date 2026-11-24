@@ -1,0 +1,15 @@
+{
+  "checkpoint_id": "22e04200-84d4-468b-b58b-1046017e47a9",
+  "created_utc": "2026-11-23T23:45:12.931367Z",
+  "section": "offline-demo",
+  "label": "healthy",
+  "files": [
+    {
+      "relative": "a.txt",
+      "sha256": "2bd0cd7eb714bf02c7ed81be4188ff2364dae98d592ebea96b5e92856486518f",
+      "bytes": 67
+    }
+  ],
+  "complete": true,
+  "manifest_sha256": "579dfa933070befa98b212e100d47a2e53548f0cb25191d2ab6172661c215f5e"
+}
