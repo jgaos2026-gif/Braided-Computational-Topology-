@@ -1,0 +1,248 @@
+{
+  "name": "JGAOS2026-GIF Outside-OASIS Protection Node System",
+  "version": "1.0.0",
+  "boundary": {
+    "mode": "LOCAL_DEFENSIVE_CONTROL_ONLY",
+    "outside_oasis": true,
+    "hack_back": false,
+    "forbidden": [
+      "external attack",
+      "credential theft",
+      "malware behavior",
+      "stealth persistence",
+      "kernel hooking",
+      "unauthorized connector action"
+    ],
+    "allowed": [
+      "observe",
+      "verify",
+      "isolate",
+      "rate-limit locally",
+      "quarantine",
+      "evidence capture",
+      "owner-gated emergency reset"
+    ]
+  },
+  "lineage": [
+    {
+      "id": "STITCH_BRICK",
+      "role": "local family node router for recovery and proof",
+      "status": "local_topology_declared"
+    },
+    {
+      "id": "SB688",
+      "role": "Sovereign cryptographic immune system and Stitch/Brick integrity doctrine",
+      "status": "source_backed_from_memory"
+    },
+    {
+      "id": "SB689",
+      "role": "System B / AVA BrickOS with open local owner communication, verify/quarantine, and proof capture",
+      "status": "source_backed_from_memory"
+    },
+    {
+      "id": "SB699",
+      "role": "owner-named lineage node retained source-pending",
+      "status": "source_pending"
+    },
+    {
+      "id": "SB712",
+      "role": "Runtime spine for ledger, health, recovery, rollback, checkpoints, and low-resource compatibility",
+      "status": "source_backed_from_memory"
+    },
+    {
+      "id": "SB-T-800",
+      "role": "T800 command layer for local defensive node supervision",
+      "status": "locally_declared_controller"
+    },
+    {
+      "id": "IRONCLAW3",
+      "role": "Public label for IRONLINK3 compatibility core, watchdog, proof room, and local defensive countermeasures",
+      "status": "local_status_file_detected"
+    }
+  ],
+  "source_paths": [
+    "C:\\JGA_ENTERPRISE\\Modules\\IRONLINK3\\status.json",
+    "C:\\JGA_ENTERPRISE\\Proof\\IRONLINK3\\latest.json",
+    "C:\\JGA_ENTERPRISE\\Modules\\IRONLINK3\\Topology\\topology_registry.json",
+    "C:\\JGA_ENTERPRISE\\Proof\\IRONLINK3\\evidence_chain.jsonl"
+  ],
+  "bct_doctrine": {
+    "name": "Braided Computational Topology",
+    "author": "John E. Arenz",
+    "organization": "JGA Enterprises",
+    "status": "research_proposal_engineering_framework",
+    "braid_principle": "authority_evidence_memory_communication_recovery_cognition_runtime_orchestration",
+    "memory_strands": [
+      "Content",
+      "Evidence",
+      "Timeline",
+      "Authority",
+      "Confidence",
+      "Contradiction",
+      "Recovery",
+      "Project Relationship"
+    ],
+    "promotion_rule": "validation_verification_cross_verification_certification",
+    "constitutional_spine": "governance_separated_from_execution",
+    "phoenix_recovery": "observation_anomaly_detection_containment_verification_recovery_reconstruction_certification"
+  },
+  "stitch_brick_family": {
+    "family_id": "STITCH_BRICK_FAMILY",
+    "state": "LOCAL_TOPOLOGY_DECLARED",
+    "role": "Family topology for local Stitch Brick recovery, proof routing, and owner-gated node restoration",
+    "members": [
+      "STITCH_BRICK",
+      "SB670-source-pending",
+      "SB688",
+      "SB689",
+      "SB712",
+      "SB-T-800",
+      "IRONCLAW3"
+    ],
+    "source_boundary": "SB670_REMAINS_OWNER_NAMED_SOURCE_PENDING"
+  },
+  "triad_recovery": {
+    "id": "STITCH_BRICK_TRIAD_RECOVERY",
+    "state": "OWNER_GATED_STANDBY",
+    "nodes": [
+      "TRUTH",
+      "WARRIOR",
+      "PHOENIX"
+    ],
+    "allowed_actions": [
+      "verify_break",
+      "contain_locally",
+      "restore_local_state",
+      "record_proof"
+    ],
+    "forbidden_actions": [
+      "repo_pull",
+      "external_attack",
+      "connector_action",
+      "windows_modification"
+    ]
+  },
+  "knotted_paired_topology": {
+    "id": "KNOTTED_PAIRED_NODE_TOPOLOGY_V1",
+    "state": "LOCAL_DEFENSIVE_SIMULATION_READY",
+    "knot_policy": {
+      "persistent_relationships": [
+        "recovery_obligation",
+        "evidence_lineage",
+        "quarantine_dependency",
+        "source_pending_authority"
+      ],
+      "release_requires": "VERIFY_VALIDATE_CERTIFY_RESOLUTION_PROOF"
+    },
+    "node_pairs": [
+      {
+        "pair_id": "BUILDER_REPAIR",
+        "left": "GAS_BUILDER",
+        "right": "GAS_REPAIR",
+        "commutative": true,
+        "allowed_events": [
+          "build",
+          "repair",
+          "verify"
+        ]
+      },
+      {
+        "pair_id": "COOLER_VERIFIER",
+        "left": "GAS_COOLER",
+        "right": "GAS_VERIFIER",
+        "commutative": true,
+        "allowed_events": [
+          "cool",
+          "verify"
+        ]
+      },
+      {
+        "pair_id": "HUNTER_CHECKER",
+        "left": "HUNTER",
+        "right": "CHECKER",
+        "commutative": false,
+        "allowed_events": [
+          "observe",
+          "verify",
+          "quarantine"
+        ]
+      },
+      {
+        "pair_id": "TRUTH_PHOENIX",
+        "left": "TRUTH",
+        "right": "PHOENIX",
+        "commutative": false,
+        "allowed_events": [
+          "verify",
+          "restore",
+          "record_proof"
+        ]
+      }
+    ],
+    "gas_flood_roles": [
+      "GAS_BUILDER",
+      "GAS_REPAIR",
+      "GAS_COOLER",
+      "GAS_VERIFIER"
+    ],
+    "adversary_origin_simulations": [
+      "ON_PLANET_SIMULATED",
+      "OFF_PLANET_SIMULATED",
+      "UNKNOWN_SIMULATED"
+    ],
+    "boundary": "LOCAL_DEFENSIVE_CONTROL_ONLY_NO_HACKBACK"
+  },
+  "phenox_master_patrol_aliases": [
+    "Phoenix Master Patrol",
+    "Phenox Master Patrol",
+    "Pheno9x Master Patroll"
+  ],
+  "room_unity": {
+    "id": "OASIS_UNITY_CONTROL_ROOM",
+    "state": "LOCAL_UNITY_WIRED",
+    "boundary": "LOCAL_CONTROL_VISIBILITY_ONLY_NO_EXTERNAL_ACTION",
+    "owner_gate_required": true,
+    "trust_rule": "NO_TRUST_WITHOUT_VERIFY_VALIDATE_CERTIFY_X3_AND_OWNER_SCOPE",
+    "rooms": [
+      {
+        "id": "OASIS",
+        "control": "OASIS_ROOM_SYNC",
+        "role": "main OASIS room visibility and proof routing"
+      },
+      {
+        "id": "OASIS_PRIME",
+        "control": "OASIS_PRIME_SYNC",
+        "role": "prime owner gate, proof admission, and room coordination"
+      },
+      {
+        "id": "AVA_BRICKOS",
+        "control": "AVA_BRICKOS_SYNC",
+        "role": "open local owner communication for AVA conversation, verify, quarantine, and proof notes"
+      },
+      {
+        "id": "PHENOX_TRIO",
+        "control": "PHENOX_TRIO_SYNC",
+        "role": "Truth, Warrior, and Phoenix local recovery trio"
+      },
+      {
+        "id": "STITCHBRIDGE",
+        "control": "STITCHBRIDGE_SYNC",
+        "role": "local bridge across OASIS, IRONLINK3, Stitch Brick, Watch Room, hardening, UAP, and sovereign memory"
+      }
+    ],
+    "programs": [
+      "index.html",
+      "server.js",
+      "scripts/control-room.js",
+      "scripts/control-room-api.js",
+      "WATCHDOG.ps1",
+      "Verify-IROONLINK3.ps1",
+      "scripts/jgaos_protection_node.py",
+      "scripts/ironlink3_watch_room.py",
+      "scripts/ironlink3_hardening_subsystem.py",
+      "scripts/ironlink3_sovereign_pairing.py",
+      "scripts/stitchbrick_sbt800_runtime.py",
+      "scripts/braid_topology.py"
+    ]
+  }
+}
