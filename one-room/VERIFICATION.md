@@ -770,3 +770,95 @@ Verification (all fresh, this VM, Node v24.22.1, Python 3.12.3):
 NOT verified by this fix round: browser click-through of the FIXED buttons (the fix was proven by code + harness + live endpoint, not by a browser re-click — the cloud mirror still runs the pre-fix build until it is re-pushed); the HP copy (John's re-run with the new zip is the first HP proof); Windows execution of any `.ps1` beyond John's runs.
 
 Rebuilt zip (after this §15): **914 files, testzip OK, 3,402,537 B** (913 + DOC-04; the test scratch file `app/data/test-ledger.json` was removed from the tree before the rebuild — tests recreate it on first run). `app/data/ledger.json` in the zip is genesis-only (1 event).
+
+## 16. Conflict fixes — C1–C5 resolved, install rebuilt (Nov 24 ~02:00–08:00 UTC, Rumi)
+
+John (2026-11-24 01:44 CST): "Fix the conflicts i need a complete install that works."
+Source: `~/workspace/your_files/system-reconciliation-inventory-2026-11-23.md` §4.
+The five conflicts as they apply to this install, and what was done. Full detail in
+`CONFLICTS-RESOLVED.md` (package root; also in `repo-add/one-room/` for the next sync).
+
+- **C1 (QSM 1211 bypass) — FIXED by quarantine.** 10 original files MOVED (not
+  deleted) to `~/workspace/quarantine/qsm-1211-originals/` (README there: every file,
+  original path, sha256). The 8 original spine copies are byte-identical (sha256
+  `39dad3cb…`); the 2 original tests are byte-identical to each other (sha256
+  `d35f1ed4…`). Two pairs shared a filename and identical content, so 10 moved files
+  = 8 files on disk; no content lost (sha256 verified before and after). The
+  inventory listed 9 files; the bct-all copy of the original test was found by this
+  pass, making 10. After the move: no `*_orig*` file remains in any source dir, and a
+  workspace-wide grep for the bypass constant over all `.py`/`.js`/`.ps1` files finds
+  it ONLY inside the quarantine directory. Canonical adapted file named explicitly:
+  `bct/quantum-silence-mesh-spine/jga_quantum_silence_mesh_spine__1__0_hzee.py`
+  (sha256 `a5bef9e0…`), verified byte-identical to the other adapted copy and to the
+  `bct-all` vendored copy — closing the inventory §7 open check. The two `NOTES.md`
+  audit files still mention the constant in prose (documentation of the flaw, not
+  code); they stay.
+- **C2 (three control rooms) — CONFIRMED: this package is home.** No second
+  control-room copy in the package; `install-apps.ps1` has no references to
+  `one-room-build/`, `jays-graphic-arts-round3/`, or `talent-agent-plus/` — the
+  installer is self-contained. The Pavilion and JGA copies are reference only.
+- **C3 (two BCT implementations) — RECOMMENDATION DID NOT HOLD AS STATED; resolved by
+  isolation instead.** The package DOES contain the reference runtime — deliberately:
+  `bct-computer/bct_computer/core.py:75,85,88` uses the compact separators
+  `(",", ":")`. It is the staged BCT Computer (repo @ c1c5435); removing it would
+  break the install (Step 6, 73-test suite, BCT Rooms Console). Applied instead, a
+  verified isolation boundary: the Castle IS in the package
+  (`app/proof/castle/ava_bct/core.py`, canonical separators documented as
+  load-bearing; used by `app/proof/proof.py`); `app/spine.js` is the Node port of the
+  same canonical hash (`canonicalJson` joins with `', '` / `': '`, `spine.js:57,63-64`)
+  and the ONLY writer/verifier of the spine ledger; the six-layer gate allowlist is
+  `KNOWN_ACTORS = ['AVA', 'System', 'Owner']` (`spine.js:150`) — the BCT Computer is
+  not a registered writer; `server.js` never touches the BCT Computer's SQLite ledger
+  (only `/api/bct-state` reads state via `app/scripts/bct_state.py`, and the
+  `rooms_server.py` existence check); `server.js` never executes the
+  `app/scripts/*.py` files (only child processes: `proof.py`, `bct_state.py`). The
+  runtime's two good ideas (state-folder guard, evidence-first restore) are NOT
+  implemented in this build — open, not done.
+- **C4 (four integrity layers) — CONFIRMED: spine is the record.** No Combined Spine
+  or UIF code in the package (grep clean). Fabric v4.1.1 stays detection/quarantine
+  only via `immune.js`. The Castle's SQLite ledger is the BCT Computer's own
+  component ledger (see C3), not a second claim on the spine ledger.
+- **C5 (TAP combined.py) — OUT OF SCOPE, untouched.** No commercial code in the
+  package (no `combined.py`, no TAP/JGA files). `combined.py` stays HELD (742 vs 698
+  live, +44 unexplained) — a separate TAP issue, not fixed here.
+
+Verification (all fresh, this VM, Node v24.22.1, Python 3.12.3 — from a fresh copy of
+the tree in `/tmp/verify-20261124`, NOT from the live tree):
+- `node --check` passes on `server.js`, `spine.js`, `immune.js`, `ava.js`.
+- Backend suite `npm test` in the copy's `app/` → **22/22 pass** (run twice: once
+  before and once after a VM restart wiped `/tmp` mid-verification — see below).
+- AVA tests → **40/40 pass**, run against the SHIPPED copy in the fresh extract
+  (harness + questions copied into the extract's `app/`, so it exercised the shipped
+  `ava.js` + `ava-docs` incl. DOC-04) and 40/40 from the canonical `ava-work/` run.
+- Live proof run (real server from the copy, PORT=3123, then stopped by PID) →
+  **PASS 27/27** (`/api/proof/live`: started 2026-11-24T07:51:27Z, RAM 22.3 → 322.2 →
+  21.4 MB, freed 300.9 MB; hashes match the §13 run: original `a144c253…`, rot
+  `7f8bb385…`); recorded in the copy's ledger as `PROOF_TEST_RUN`
+  (`"Test Room proof PASS 27/27 on this machine."`, hash `sha256:6a058284…`).
+- Red-team suite (`python3 redteam/redteam.py --port 3441`, from the copy) → **PASS
+  6/6 attacks, 66/66 subchecks, 0 fail** (ledger-tamper 5, ava-hostile 5, api-fuzz 18,
+  castle-quarantine 11, exposed-files 21, unknown-routes 6; run 2026-11-24T07:51:59Z).
+  The fresh reports were written to the copy only; the package's reports are the §15
+  reports (same suite, same code — no code changed since).
+- BCT Computer suite (bonus, from the copy's `bct-computer/`, recreated venv pytest
+  9.2.0) → **73/73 passed**.
+- Package gates (run on the tree): bypass grep over `app bct-computer` → nothing;
+  Combined/UIF grep → nothing; `combined.py` / TAP / JGA file search → nothing;
+  no `_orig` files; no second control-room copy.
+- Package `app/data/ledger.json` still genesis-only (1 event). No `.env` in the
+  package. The test runs wrote only to the `/tmp` copy.
+
+**VM restart during verification:** the runtime restarted ~07:50 UTC mid-proof-run
+and wiped `/tmp`, deleting the first verification copy (the 22/22 and 40/40 results
+from it had already been recorded). The workspace was unaffected. The whole
+fresh-extract verification was re-done from a new copy afterwards; every number
+above is from the second, complete pass.
+
+**NOT verified by this round:** browser click-through of the fixed buttons (still
+open from §15); the HP copy (John's re-run with the new zip is the first HP proof);
+Windows execution of any `.ps1` beyond John's runs; live Supabase (mock only).
+
+Rebuilt zip (after this §16): **915 files, testzip OK** (914 + `CONFLICTS-RESOLVED.md`).
+Exact bytes are in the delivery record. `app/data/ledger.json` in the zip is
+genesis-only (1 event). Changed files for the next repo sync (NOT pushed):
+`CONFLICTS-RESOLVED.md` (new) + `VERIFICATION.md` (§16).
