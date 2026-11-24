@@ -21,6 +21,12 @@
   var events = [];
   var verdictById = {};
   var verified = false;
+  // Last broken-link count from a real verify. The 15 s refresh and the
+  // tab-visible refresh call loadChain(), which re-renders the summary
+  // without running a fresh verify — without this the summary printed
+  // "undefined broken links" after every refresh (the count was passed
+  // only by runVerify). Fixed 2026-11-24.
+  var lastBrokenCount = null;
   var selectedId = null;
   var lastSignature = '';
   var refreshTimer = null;
@@ -225,11 +231,16 @@
       summaryEl.textContent = 'No backend ledger data reported yet.';
       return;
     }
+    var count = (typeof brokenCount === 'number') ? brokenCount : lastBrokenCount;
     var text = events.length + ' event' + (events.length === 1 ? '' : 's') + ' in the chain';
     if (verified) {
-      text += ' · ' + (brokenCount === 0
-        ? 'all links verified intact'
-        : brokenCount + ' broken link' + (brokenCount === 1 ? '' : 's'));
+      if (count === 0) {
+        text += ' · all links verified intact';
+      } else if (typeof count === 'number') {
+        text += ' · ' + count + ' broken link' + (count === 1 ? '' : 's');
+      }
+      // verified but no count remembered yet: no broken-link suffix at
+      // all — never the word "undefined".
     } else {
       text += ' · not verified yet in this visit';
     }
@@ -290,6 +301,7 @@
         verdictById = {};
         (data.links || []).forEach(function (link) { verdictById[link.id] = link; });
         verified = true;
+        lastBrokenCount = data.brokenCount;
         var intact = data.verdict === 'intact';
         var verdictText = intact ? 'Chain intact' : 'Chain BROKEN';
         verifyResult.textContent = '';
