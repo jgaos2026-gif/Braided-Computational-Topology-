@@ -1,0 +1,16 @@
+[DOC-04] One Room System Overview (Synthetic — Representative Platform)
+
+§1 What One Room is
+One Room is a local control room on this machine. It can hold the Control Room, the Proof Room, the Braid Room, the AVA conversation, and the BCT Rooms console.
+
+§2 The ledger
+Every action in One Room is written to a hash-chained ledger. Each entry carries the hash of the entry before it, so a changed ledger entry breaks the chain and is quarantined.
+
+§3 The proof test
+The Proof Room runs a live proof test with 27 checks. A run passes only when all 27 checks pass, and the run is recorded in the braid ledger.
+
+§4 How AVA answers
+AVA answers only from the approved documents. When a question is not covered by the documents, AVA refuses and says she cannot answer it.
+
+§5 The BCT Rooms console
+The BCT Rooms console is available only on the HP, where the BCT Computer is installed. On the cloud copy it shows not available.
