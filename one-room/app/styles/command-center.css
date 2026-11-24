@@ -1,0 +1,390 @@
+/* Command Center — JGA ENTERPRISES, BLACK + GOLD.
+   Layout follows the old Sovereign Stitch Command Center photos:
+   black background, gold borders and headings, clickable-rooms sidebar
+   on the left, braid visual centerpiece, live measures + live feed on
+   the right, action buttons along the bottom. State colours are the
+   same as the Braid Room (styles/braid-flow.css): gold genesis, green
+   verified-intact, red broken/tampered, amber/gray not verified yet —
+   set only from the live /api/braid + /api/braid/verify results.
+   Palette and brand header/footer come from styles/jga-brand.css,
+   loaded after this sheet. */
+
+:root {
+  --cc-gold: #e6c25a;
+  --cc-gold-bright: #f5d76e;
+  --cc-gold-deep: #c9a227;
+  --cc-line: #3a2f14;
+  --cc-panel: #0a0a0a;
+  --cc-text: #f5f1e6;
+  --cc-muted: #d6cfba;
+  --cc-pass: #4ade80;
+  --cc-fail: #ff8a8a;
+  --cc-pending: #9a8f6a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #000000;
+  color: var(--cc-text);
+  font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+
+.cc-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 1.25rem 1.5rem;
+}
+
+/* ---- Top tabs: same room links as every other page ---- */
+.room-nav.cc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem 0 0;
+}
+
+.room-nav.cc-tabs a {
+  border: 1px solid var(--cc-gold);
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  color: var(--cc-gold-bright);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+.room-nav.cc-tabs a:hover { background: rgba(230, 194, 90, 0.15); }
+
+/* ---- Title ---- */
+.cc-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 1rem 0 1.25rem;
+  border-bottom: 2px solid var(--cc-gold);
+}
+
+.cc-title h1 {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--cc-gold-bright);
+  font-size: 1.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--cc-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cc-copy { margin: 0; max-width: 62ch; color: var(--cc-muted); }
+
+.cc-updated {
+  margin: 0;
+  color: var(--cc-gold-bright);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---- Three-column grid: rooms | braid | measures+feed ---- */
+.cc-grid {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 320px;
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.cc-grid h2 {
+  margin: 0 0 0.6rem;
+  color: var(--cc-gold-bright);
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cc-note {
+  margin: 0.75rem 0 0;
+  color: var(--cc-muted);
+  font-size: 0.82rem;
+}
+
+.cc-empty {
+  margin: 0;
+  padding: 1rem 0;
+  color: var(--cc-muted);
+  text-align: center;
+}
+
+/* ---- Left: clickable rooms ---- */
+.cc-rooms {
+  border: 1px solid var(--cc-gold);
+  border-radius: 10px;
+  background: var(--cc-panel);
+  padding: 1rem;
+}
+
+.cc-rooms ul { list-style: none; margin: 0; padding: 0; }
+
+.cc-rooms li + li { margin-top: 0.45rem; }
+
+.cc-rooms a {
+  display: block;
+  border: 1px solid var(--cc-line);
+  border-radius: 6px;
+  padding: 0.55rem 0.7rem;
+  color: var(--cc-gold-bright);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cc-rooms a:hover {
+  border-color: var(--cc-gold);
+  background: rgba(230, 194, 90, 0.12);
+}
+
+/* ---- Center: braid visual ---- */
+.cc-braid {
+  border: 1px solid var(--cc-gold);
+  border-radius: 10px;
+  background: var(--cc-panel);
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.cc-braid-sub {
+  margin: 0 0 0.75rem;
+  color: var(--cc-muted);
+  font-size: 0.9rem;
+}
+
+.cc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--cc-line);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--cc-muted);
+}
+
+.cc-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+.cc-swatch {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 4px;
+  border: 2px solid;
+  flex: none;
+}
+
+.cc-swatch--genesis { border-color: var(--cc-gold-bright); background: rgba(230, 194, 90, 0.25); }
+.cc-swatch--ok { border-color: var(--cc-pass); background: rgba(74, 222, 128, 0.15); }
+.cc-swatch--broken { border-color: var(--cc-fail); background: rgba(255, 138, 138, 0.15); }
+.cc-swatch--pending { border-color: var(--cc-pending); background: rgba(154, 143, 106, 0.12); }
+
+.cc-braid-wrap {
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 50%, rgba(230, 194, 90, 0.06), transparent 70%),
+    #050505;
+  overflow-x: auto;
+}
+
+.cc-braid-svg { display: block; width: 100%; height: auto; }
+
+.cc-braid-svg text { font-family: inherit; fill: var(--cc-text); }
+
+/* Decorative braid motif behind the ring: gold sine strands, no data
+   claim — aria-hidden, never labelled with a count. */
+.cc-motif { stroke: var(--cc-gold-deep); stroke-width: 1; fill: none; opacity: 0.35; }
+
+.cc-ring-link { stroke-width: 2; fill: none; }
+.cc-ring-link--ok { stroke: var(--cc-pass); }
+.cc-ring-link--broken { stroke: var(--cc-fail); stroke-dasharray: 7 4; }
+.cc-ring-link--pending { stroke: var(--cc-pending); stroke-dasharray: 3 4; }
+
+.cc-node { cursor: pointer; }
+.cc-node:focus-visible { outline: none; }
+.cc-node:focus-visible circle.cc-node-dot { stroke: var(--cc-gold-bright); stroke-width: 3; }
+.cc-node--selected circle.cc-node-dot { stroke-width: 3; filter: drop-shadow(0 0 8px rgba(230, 194, 90, 0.5)); }
+
+.cc-node-dot { stroke-width: 2; }
+.cc-node--genesis .cc-node-dot { stroke: var(--cc-gold); fill: rgba(230, 194, 90, 0.35); }
+.cc-node--ok .cc-node-dot { stroke: var(--cc-pass); fill: rgba(74, 222, 128, 0.25); }
+.cc-node--broken .cc-node-dot { stroke: var(--cc-fail); fill: rgba(255, 138, 138, 0.3); }
+.cc-node--pending .cc-node-dot { stroke: var(--cc-pending); fill: rgba(154, 143, 106, 0.25); stroke-dasharray: 4 3; }
+
+.cc-node-label { font-size: 11px; font-weight: 700; fill: var(--cc-muted); }
+.cc-node--genesis .cc-node-label { fill: var(--cc-gold-bright); }
+.cc-node--ok .cc-node-label { fill: var(--cc-pass); }
+.cc-node--broken .cc-node-label { fill: var(--cc-fail); }
+
+.cc-core-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  fill: var(--cc-gold-bright);
+  text-anchor: middle;
+}
+
+.cc-core-sub {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  fill: var(--cc-gold);
+  text-anchor: middle;
+}
+
+.cc-braid-hint { margin: 0.75rem 0 0; color: var(--cc-muted); font-size: 0.85rem; }
+
+.cc-detail {
+  margin-top: 1rem;
+  border: 1px solid var(--cc-line);
+  border-left: 4px solid var(--cc-gold);
+  border-radius: 8px;
+  background: #050505;
+  padding: 0.9rem 1.1rem 1.1rem;
+}
+
+.cc-detail--ok { border-left-color: var(--cc-pass); }
+.cc-detail--broken { border-left-color: var(--cc-fail); }
+.cc-detail--pending { border-left-color: var(--cc-pending); }
+
+.cc-detail h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.cc-detail .cc-detail-state { margin: 0 0 0.75rem; font-weight: 700; }
+.cc-detail dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) 1fr;
+  gap: 0.4rem 1rem;
+}
+.cc-detail dl > div { display: contents; }
+.cc-detail dt { color: var(--cc-muted); font-weight: 600; }
+.cc-detail dd { margin: 0; overflow-wrap: anywhere; }
+.cc-detail .hash-text { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; }
+
+/* ---- Right: measures + feed ---- */
+.cc-right { display: grid; gap: 1rem; }
+
+.cc-measures,
+.cc-feed {
+  border: 1px solid var(--cc-gold);
+  border-radius: 10px;
+  background: var(--cc-panel);
+  padding: 1rem;
+}
+
+.cc-measures dl { margin: 0; }
+
+.cc-measures dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--cc-line);
+}
+
+.cc-measures dl > div:last-child { border-bottom: 0; }
+
+.cc-measures dt {
+  color: var(--cc-muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cc-measures dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cc-measures dd.cc-bad { color: var(--cc-fail); }
+.cc-measures dd.cc-good { color: var(--cc-pass); }
+.cc-measures dd.cc-warn { color: var(--cc-gold-bright); }
+
+.cc-feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--cc-pass);
+}
+
+.cc-feed-list li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--cc-line);
+  overflow-wrap: anywhere;
+}
+
+.cc-feed-list li:last-child { border-bottom: 0; }
+
+.cc-feed-time { color: var(--cc-gold-bright); }
+.cc-feed-hash { color: var(--cc-muted); }
+
+/* ---- Bottom actions ---- */
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  border: 1px solid var(--cc-gold);
+  border-radius: 10px;
+  background: var(--cc-panel);
+  padding: 1rem 1.25rem;
+}
+
+.cc-button {
+  border: 1px solid var(--cc-gold);
+  border-radius: 6px;
+  background: #000000;
+  color: var(--cc-gold-bright);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  padding: 0.6rem 1.1rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.cc-button:hover { background: rgba(230, 194, 90, 0.15); }
+.cc-button:disabled { opacity: 0.5; cursor: wait; }
+
+.cc-button--primary { background: var(--cc-gold); color: #000000; border-color: transparent; }
+.cc-button--primary:hover { background: var(--cc-gold-bright); }
+
+.cc-feedback { margin: 0; color: var(--cc-muted); font-size: 0.9rem; }
+
+@media (max-width: 1100px) {
+  .cc-grid { grid-template-columns: 190px minmax(0, 1fr); }
+  .cc-right { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+
+@media (max-width: 760px) {
+  .cc-grid { grid-template-columns: 1fr; }
+  .cc-right { grid-template-columns: 1fr; }
+  .cc-detail dl { grid-template-columns: 1fr; gap: 0.1rem; }
+  .cc-detail dd { margin-bottom: 0.5rem; }
+}
