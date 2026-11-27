@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import threading
@@ -51,7 +52,7 @@ class MobiusGate:
         # VERIFY: recompute digest before considering metadata.
         if len(payload) > self.max_bytes:
             return False, "VERIFY_FAILED", "payload exceeds configured byte limit"
-        # VALIDATE: metadata must be a plain mapping with required provenance.
+        # VALIDATE: metadata must be a mapping with required provenance.
         if not isinstance(metadata, Mapping):
             return False, "VALIDATE_FAILED", "metadata must be a mapping"
         source = metadata.get("source")
@@ -60,8 +61,8 @@ class MobiusGate:
             return False, "VALIDATE_FAILED", "metadata.source is required"
         if not isinstance(created_at, (int, float)) or isinstance(created_at, bool):
             return False, "VALIDATE_FAILED", "metadata.created_at must be a Unix timestamp"
-        if created_at <= 0:
-            return False, "VALIDATE_FAILED", "metadata.created_at must be positive"
+        if not math.isfinite(created_at) or created_at <= 0:
+            return False, "VALIDATE_FAILED", "metadata.created_at must be finite and positive"
         # CERTIFY: require an explicit approval record. Its identity is not authenticated here.
         approval = metadata.get("approval")
         if not isinstance(approval, str) or not approval.strip():
@@ -92,6 +93,15 @@ class QuantumSilenceMeshSpine:
         if not self.ledger_path.exists():
             fd = os.open(self.ledger_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             os.close(fd)
+
+    @staticmethod
+    def _write_all(fd: int, data: bytes) -> None:
+        view = memoryview(data)
+        while view:
+            written = os.write(fd, view)
+            if written <= 0:
+                raise SpineError("short write; operation not committed")
+            view = view[written:]
 
     @staticmethod
     def _canonical(record: Mapping[str, Any]) -> bytes:
@@ -133,9 +143,7 @@ class QuantumSilenceMeshSpine:
             flags |= os.O_NOFOLLOW
         fd = os.open(self.ledger_path, flags)
         try:
-            written = os.write(fd, encoded)
-            if written != len(encoded):
-                raise SpineError("short ledger write; admission not committed")
+            self._write_all(fd, encoded)
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -155,9 +163,7 @@ class QuantumSilenceMeshSpine:
                 fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
                 try:
                     if isinstance(payload, bytes):
-                        written = os.write(fd, payload)
-                        if written != len(payload):
-                            raise SpineError("short quarantine write")
+                        self._write_all(fd, payload)
                     os.fsync(fd)
                 finally:
                     os.close(fd)
