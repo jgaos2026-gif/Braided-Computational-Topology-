@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from bct_computer.qsm_spine import LedgerIntegrityError, MobiusGate, QuantumSilenceMeshSpine
 
@@ -37,6 +38,13 @@ class MobiusGateTests(unittest.TestCase):
     def test_requires_timestamp(self):
         ok, status, _ = MobiusGate().evaluate(
             b"x", {"source": "x", "created_at": True, "approval": "y"}
+        )
+        self.assertFalse(ok)
+        self.assertEqual(status, "VALIDATE_FAILED")
+
+    def test_rejects_non_finite_timestamp(self):
+        ok, status, _ = MobiusGate().evaluate(
+            b"x", {"source": "x", "created_at": float("nan"), "approval": "y"}
         )
         self.assertFalse(ok)
         self.assertEqual(status, "VALIDATE_FAILED")
@@ -116,6 +124,16 @@ class SpineTests(unittest.TestCase):
         import stat
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(self.ledger.stat().st_mode), 0o600)
+
+    def test_threaded_admissions_keep_a_contiguous_ledger(self):
+        def submit(i):
+            return self.spine.admit(f"payload-{i}".encode(), self.meta()).admitted
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(submit, range(24)))
+        self.assertTrue(all(results))
+        ok, count, _ = self.spine.verify_ledger()
+        self.assertTrue(ok)
+        self.assertEqual(count, 24)
 
     def test_empty_ledger_has_genesis_head(self):
         ok, count, head = self.spine.verify_ledger()
