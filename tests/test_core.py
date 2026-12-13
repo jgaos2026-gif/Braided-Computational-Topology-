@@ -62,7 +62,7 @@ class CoreTests(unittest.TestCase):
         ledger.append("A",{}); ledger.append("B",{})
         lines=ledger.path.read_text(encoding="utf-8").splitlines()
         item=json.loads(lines[1]); item["event"]="tampered"; lines[1]=json.dumps(item)
-        ledger.path.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+        ledger.path.write_text("\n".join(lines)+"\n",encoding="utf-8")
         with self.assertRaises(ValueError):
             ledger.records_at(1)
 
