@@ -23,4 +23,47 @@ class CoreTests(unittest.TestCase):
     def test_nested_state_rejected(self):
         with self.assertRaises(ValueError): IntegrityStore(self.root,self.root/".state")
 
+
+    def test_ledger_records_at_returns_verified_prefix(self):
+        ledger=HashChainLedger(self.state/"time.jsonl")
+        ledger.append("ADD",{"value":2}); ledger.append("ADD",{"value":3}); ledger.append("ADD",{"value":5})
+        before=ledger.path.read_bytes(); current=ledger.verify()
+        view=ledger.records_at(2)
+        self.assertEqual(view["height"],2)
+        self.assertEqual([r["details"]["value"] for r in view["records"]],[2,3])
+        self.assertEqual(view["head"],view["records"][-1]["record_hash"])
+        self.assertEqual(view["current_head"],current["head"])
+        self.assertEqual(view["replay_origin"],"genesis")
+        self.assertEqual(view["anchor_status"],"NOT_CONFIGURED")
+        self.assertEqual(ledger.path.read_bytes(),before)
+        self.assertEqual(ledger.verify(),current)
+
+    def test_ledger_state_at_replays_with_explicit_reducer(self):
+        ledger=HashChainLedger(self.state/"state-time.jsonl")
+        ledger.append("ADD",{"value":4}); ledger.append("ADD",{"value":6}); ledger.append("SUBTRACT",{"value":3})
+        def reducer(state, record):
+            amount=record["details"]["value"]
+            return state + amount if record["event"]=="ADD" else state - amount
+        view=ledger.state_at(2,reducer,0)
+        self.assertEqual(view["state"],10)
+        self.assertEqual(view["height"],2)
+        self.assertEqual(view["state_reconstruction"],"CALLER_REDUCER")
+        self.assertNotIn("records",view)
+
+    def test_ledger_historical_view_rejects_invalid_height(self):
+        ledger=HashChainLedger(self.state/"height.jsonl")
+        ledger.append("A",{})
+        for height in (-1,1.5,True,2):
+            with self.subTest(height=height), self.assertRaises(ValueError):
+                ledger.records_at(height)
+
+    def test_ledger_historical_view_detects_tampered_future_suffix(self):
+        ledger=HashChainLedger(self.state/"suffix.jsonl")
+        ledger.append("A",{}); ledger.append("B",{})
+        lines=ledger.path.read_text(encoding="utf-8").splitlines()
+        item=json.loads(lines[1]); item["event"]="tampered"; lines[1]=json.dumps(item)
+        ledger.path.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ledger.records_at(1)
+
 if __name__ == "__main__": unittest.main()
