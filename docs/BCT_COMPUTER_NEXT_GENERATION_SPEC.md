@@ -189,6 +189,16 @@ Monitor → Detect anomaly → Verify evidence → Determine whether policy conf
 
 If source authenticity, quorum, or validation fails, stop and escalate. Do not guess a recovery source.
 
+### 6.5 Temporal traversal and point-in-time reconstruction
+
+The evidence ledger supports read-only historical prefix inspection through its local hash-chain verification layer. A caller-supplied deterministic reducer may reconstruct application state at a selected ledger height. The current implementation replays from genesis and reports that no independent anchor is configured; it must not imply nearest-anchor acceleration or external witness validation.
+
+Historical reads verify the entire current local chain, including records after the requested height. This prevents a caller from hiding a tampered suffix by asking for an earlier state. Reads return the prefix head and current head separately and do not alter the ledger, anchor, freeze state, or current canonical head.
+
+Canonical rollback is prohibited. Alternate futures require a separately authorized fork with a new trust root and a genesis record naming the source ledger, height, and head. Fork creation is deferred until owner-key custody, external-anchor policy, and independent fork verification are implemented. Compensating business actions append new records; they do not erase original events.
+
+See docs/BCT_TEMPORAL_TRAVERSAL_V1_4.md for API semantics, trust labels, acceptance tests, and non-claims.
+
 ## 7. Independent witness and Offline Castle
 
 Independence must be defined by failure domains, not labels or copy count.
