@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hashlib, json, os, shutil, tempfile, stat, threading
+import copy, hashlib, json, os, shutil, tempfile, stat, threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -106,6 +106,53 @@ class HashChainLedger:
             if not self.path.exists(): return []
             records = [json.loads(line) for line in self.path.open("r", encoding="utf-8") if line.strip()]
             return records[-limit:]
+
+    def records_at(self, height: int) -> dict[str, Any]:
+        """Return a verified, read-only ledger prefix at a 1-based record height.
+
+        Height zero denotes the empty genesis state. The full local chain is
+        verified before any historical view is returned; this detects a broken
+        suffix rather than allowing a caller to hide later tampering by querying
+        an earlier height. This implementation replays from genesis because this
+        ledger has no independently authenticated anchor index yet.
+        """
+        if isinstance(height, bool) or not isinstance(height, int) or height < 0:
+            raise ValueError("height must be a non-negative integer")
+        with self._thread_lock, self._file_lock():
+            current_head = self._head()
+            records = [json.loads(line) for line in self.path.open("r", encoding="utf-8") if line.strip()] if self.path.exists() else []
+            if height > len(records):
+                raise ValueError("requested height exceeds the verified ledger height")
+            prefix = records[:height]
+            prefix_head = prefix[-1]["record_hash"] if prefix else "0" * 64
+            return {
+                "height": height,
+                "head": prefix_head,
+                "current_height": len(records),
+                "current_head": current_head,
+                "records": copy.deepcopy(prefix),
+                "read_only": True,
+                "replay_origin": "genesis",
+                "anchor_status": "NOT_CONFIGURED",
+            }
+
+    def state_at(self, height: int, reducer, initial_state: Any) -> dict[str, Any]:
+        """Reconstruct application state at height using a caller-supplied reducer.
+
+        The reducer must be deterministic and side-effect-free. No generic state
+        semantics are inferred from arbitrary ledger event names. The returned
+        state is detached from the caller's initial object and ledger records.
+        """
+        if not callable(reducer):
+            raise TypeError("reducer must be callable")
+        view = self.records_at(height)
+        state = copy.deepcopy(initial_state)
+        for record in view["records"]:
+            state = reducer(state, copy.deepcopy(record))
+        view.pop("records")
+        view["state"] = state
+        view["state_reconstruction"] = "CALLER_REDUCER"
+        return view
 
 class IntegrityStore:
     """Explicitly enrolled directory monitor. Scans never alter source files."""

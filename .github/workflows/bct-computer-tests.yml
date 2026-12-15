@@ -14,6 +14,12 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ['3.12', '3.14']
     runs-on: ${{ matrix.os }}
+    env:
+      # Historical evidence fixtures contain deeply nested paths.
+      # Enable Git for Windows long-path support before actions/checkout runs.
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.longpaths
+      GIT_CONFIG_VALUE_0: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
