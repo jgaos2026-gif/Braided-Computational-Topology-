@@ -25,6 +25,12 @@ This notice is informational. It does not imply that any particular search resul
 - `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
 - `tests/`: deterministic unit tests for the reference runtime.
 
+### What the tests show (2026-12-17, Linux, Python 3.12)
+
+- Hash-chain ledger: one valid chain under multi-process appends (`tests/test_ledger_concurrency.py`). Bit flips, random bytes, whitespace edits, mid-record truncation, and reordered, duplicated, or missing records are detected (`tests/test_hardening_20261217.py::LedgerCorruption`).
+- `IntegrityStore.scan` reports changed files and refuses to scan if the manifest was rewritten after `enroll()` (`ManifestBinding`).
+- The BCT topology and Möbius-router material describes a design and experiments; tests check the code's behaviour, not mathematical claims. Removing whole records from the end of the ledger is not detected without an anchor (`anchor_status: NOT_CONFIGURED`).
+
 ## New experimental computation: TMBR-1
 
 The research branch `research/triaxial-mobius-routing-v1` adds the **Triaxial Möbius-style Braid Router (TMBR-1)**:
