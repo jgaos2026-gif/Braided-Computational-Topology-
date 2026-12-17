@@ -195,7 +195,7 @@ const BRICK_ONE_ENGINE_ROOT = process.env.BRICK_ONE_ENGINE_ROOT || 'C:\\JGA\\BRI
 const OASIS_BRICK_ONE_ROOT = process.env.OASIS_BRICK_ONE_ROOT || 'C:\\JGA_ENTERPRISE\\Apps\\OASIS_BRICK_ONE';
 const OWNER_STUDIO_ROOT =
   process.env.JGA_OWNER_STUDIO_ROOT ||
-  'C:\\Users\\johna\\.codex\\.chatgpt-projects\\g-p-6a21f44be25481918717b951937b59c0';
+  path.join(require('node:os').homedir(), '.codex', '.chatgpt-projects', 'g-p-6a21f44be25481918717b951937b59c0');
 const BRICK_ONE_STATE_DIR = path.join(OASIS_BRICK_ONE_ROOT, 'state');
 const BRICK_ONE_SHIFT_REPORTS_FILE = path.join(BRICK_ONE_STATE_DIR, 'shift_reports.json');
 const BRICK_ONE_INTAKE_FILE = path.join(BRICK_ONE_STATE_DIR, 'intake_queue.json');

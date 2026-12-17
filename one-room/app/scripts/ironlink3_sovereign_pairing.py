@@ -138,7 +138,7 @@ def constitution() -> dict[str, Any]:
         "laws": laws,
         "shared_rooms": {
             "proof_room": r"C:\JGA_ENTERPRISE\Proof\IRONLINK3",
-            "control_room": r"C:\Users\johna\Documents\IROONLINK3\index.html",
+            "control_room": str(Path.home() / "Documents" / "IROONLINK3" / "index.html"),
         },
         "admission": x3_admission({"laws": laws}),
     }
@@ -409,7 +409,7 @@ def build_status(root: Path, ironlink_root: Path, enterprise_root: Path, checkou
         "owner_gate_required": True,
         "trust_default": "NO_TRUST",
         "one_proof_room": str(enterprise_root / "Proof" / "IRONLINK3"),
-        "one_control_room": str((checkout_root / "index.html") if checkout_root else Path(r"C:\Users\johna\Documents\IROONLINK3\index.html")),
+        "one_control_room": str((checkout_root / "index.html") if checkout_root else (Path.home() / "Documents" / "IROONLINK3" / "index.html")),
         "constitution": const,
         "nodes": nodes,
         "communication_channels": channels,

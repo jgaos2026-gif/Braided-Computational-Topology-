@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$SourceZip = "C:\Users\johna\Downloads\IronLink3_SBT800_TwoNode.zip",
+    [string]$SourceZip = "$env:USERPROFILE\Downloads\IronLink3_SBT800_TwoNode.zip",
     [string]$InstallRoot = "C:\IRONLINK3\STITCH_BRICK_UAP_RE",
     [string]$EnterpriseRoot = "C:\JGA_ENTERPRISE"
 )

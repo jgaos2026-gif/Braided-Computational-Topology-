@@ -30,7 +30,7 @@ Everything runs through **one backend**: `server.js` (Node, stdlib HTTP). Every 
 
 ## Install steps (on the HP)
 
-1. Unzip `jga-one-room-apps.zip` anywhere, for example `C:\Users\John\Downloads\jga-one-room-apps\`.
+1. Unzip `jga-one-room-apps.zip` anywhere, for example `%USERPROFILE%\Downloads\jga-one-room-apps\`.
 2. Right-click `install-apps.ps1` → **Run with PowerShell** (as Administrator). It will:
    - Report the HP's real specs (Windows build, RAM, CPU, C: free space).
    - Check Node.js. If it is missing, it asks, then installs Node.js LTS with winget. (If winget is missing, install Node.js LTS from https://nodejs.org/ by hand and run the installer again.)

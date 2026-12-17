@@ -138,8 +138,8 @@ def edge(source: str, target: str, channel: str, law: str, weight: int = 1) -> d
 
 def build_topology(ironlink_root: Path, enterprise_root: Path, checkout_root: Path | None) -> dict[str, Any]:
     proof_room = enterprise_root / "Proof" / "IRONLINK3"
-    control_room = (checkout_root / "index.html") if checkout_root else Path(r"C:\Users\johna\Documents\IROONLINK3\index.html")
-    braid_room = (checkout_root / "braid-room.html") if checkout_root else Path(r"C:\Users\johna\Documents\IROONLINK3\braid-room.html")
+    control_room = (checkout_root / "index.html") if checkout_root else (Path.home() / "Documents" / "IROONLINK3" / "index.html")
+    braid_room = (checkout_root / "braid-room.html") if checkout_root else (Path.home() / "Documents" / "IROONLINK3" / "braid-room.html")
     nodes = [
         node("OWNER_GATE", "Owner Gate", "authority", "Owner approval and scope boundary.", 50, 8, "OWNER_GATED"),
         node("CONSTITUTION", "Constitution", "law", "Shared laws for no-trust, X3, proof, control, memory, and communication.", 50, 18, "ACTIVE"),
