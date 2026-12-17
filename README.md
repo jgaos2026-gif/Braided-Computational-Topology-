@@ -65,6 +65,7 @@ Python 3.10+ is recommended. Core integrity functions use the standard library.
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m unittest discover -s tests -v
+# or, in one step: ./scripts/test.sh  (or: make test) — 77 tests, all passing on 2026-12-17
 python -m bct_computer.cli --help
 ```
 
