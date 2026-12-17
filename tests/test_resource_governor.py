@@ -12,6 +12,7 @@ from unittest.mock import patch
 from bct_computer.ava_bridge import AVAResourceBridge
 from bct_computer.tier_store import BraidStore, TierIntegrityError
 from bct_computer.governor import BoundedCache, WorkloadGate, recommendations, resource_profile, sample_system
+from bct_computer import governor
 
 
 class TestResourceGovernor(unittest.TestCase):
@@ -24,6 +25,14 @@ class TestResourceGovernor(unittest.TestCase):
         self.assertIn("available_bytes", sample["memory"])
         self.assertIn("page_faults", sample["memory"])
         self.assertIn("busy_percent", sample["cpu"])
+
+    def test_linux_cpu_counters_do_not_double_count_guest_time(self):
+        with patch("bct_computer.governor.Path.read_text",
+                   return_value="cpu 100 0 50 800 50 0 0 0 1000 100"), \
+             patch("bct_computer.governor.os.getloadavg", return_value=(0.0, 0.0, 0.0)):
+            sample = governor._linux_cpu()
+        self.assertEqual(sample["total_ticks"], 1000)
+        self.assertEqual(sample["busy_ticks"], 150)
 
     def test_eight_gb_profile_is_conservative_and_bounded(self):
         profile = resource_profile({"memory": {"total_bytes": 8 * 1024 ** 3}})
@@ -51,6 +60,26 @@ class TestResourceGovernor(unittest.TestCase):
     def test_unknown_telemetry_does_not_claim_normal(self):
         items = recommendations({"memory": {}})
         self.assertEqual(items[0]["code"], "MEMORY_TELEMETRY_UNAVAILABLE")
+
+    def test_invalid_memory_ratios_fail_closed_as_unknown(self):
+        for ratio in (float("nan"), float("inf"), -0.1, 1.1, True, "0.2"):
+            with self.subTest(ratio=ratio):
+                items = recommendations({"memory": {"available_ratio": ratio}})
+                self.assertEqual(items[0]["level"], "unknown")
+                self.assertEqual(items[0]["code"], "MEMORY_TELEMETRY_UNAVAILABLE")
+
+    def test_workload_gate_rejects_non_integer_byte_estimates(self):
+        gate = WorkloadGate(1024)
+        for requested in (1.5, True, "100"):
+            with self.subTest(requested=requested):
+                with self.assertRaises(ValueError):
+                    gate.admit("job", requested, available_bytes=2048)
+        self.assertFalse(gate.admit("job", 100, available_bytes=-1)["admitted"])
+
+    def test_bounded_cache_rejects_non_integer_byte_sizes(self):
+        cache = BoundedCache(100)
+        with self.assertRaises(ValueError):
+            cache.put("bad", "value", 1.5)
 
     def test_workload_gate_enforces_budget_and_release(self):
         gate = WorkloadGate(1000, reserve_bytes=100)
@@ -105,6 +134,30 @@ class TestResourceGovernor(unittest.TestCase):
                 self.assertEqual(status["warm"]["items"], 1)
                 self.assertEqual(status["cold"]["logical_objects"], 1)
                 self.assertTrue(store.verify()["valid"])
+
+    def test_braid_store_returned_hot_value_cannot_mutate_cached_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with BraidStore(Path(tmp), hot_max_bytes=1024, warm_max_bytes=1024) as store:
+                store.put("k", {"safe": True})
+                returned = store.get("k")
+                returned["safe"] = False
+                self.assertEqual(store.get("k"), {"safe": True})
+
+    @unittest.skipUnless(os.name == "posix", "symlink behavior is platform-specific")
+    def test_braid_store_rejects_symlinked_cold_blob(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "store"
+            with BraidStore(root, warm_max_bytes=0) as store:
+                result = store.put("k", {"safe": True})
+                digest = result["sha256"]
+                blob = root / "cold" / digest[:2] / (digest[2:] + ".z")
+                external = Path(tmp) / "external.z"
+                external.write_bytes(blob.read_bytes())
+                store.hot.clear()
+                blob.unlink()
+                blob.symlink_to(external)
+                with self.assertRaises(TierIntegrityError):
+                    store.verify()
 
     def test_braid_store_oversized_update_does_not_return_stale_hot_value(self):
         with tempfile.TemporaryDirectory() as tmp:

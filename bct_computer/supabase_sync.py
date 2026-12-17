@@ -7,6 +7,7 @@ credentials, retention, and administration are separated by threat model.
 from __future__ import annotations
 import argparse, json, os, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from .core import HashChainLedger
 
 if os.name=="nt":
     DATA_HOME=Path(os.environ.get("LOCALAPPDATA",Path.home()/"AppData"/"Local"))/"JGA"
@@ -21,14 +22,20 @@ def sync_ledger(ledger_path:Path, *, url:str|None=None, key:str|None=None, table
     if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".supabase.co") or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("SUPABASE_URL must be an HTTPS Supabase project URL")
     if not table.replace("_","").isalnum(): raise ValueError("invalid table name")
+    # Verify the entire append-only chain before any remote side effect.
+    records=HashChainLedger(Path(ledger_path)).read_all_records()
     rows=[]
-    for line in Path(ledger_path).read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            record=json.loads(line)
-            if not isinstance(record,dict) or not isinstance(record.get("record_hash"),str): raise ValueError("invalid ledger record")
-            rows.append({"record_hash":record["record_hash"],"previous_hash":record.get("previous_hash"),
-                         "timestamp_utc":record.get("timestamp_utc"),"event":record.get("event"),
-                         "details":record.get("details",{}),"record":record})
+    for record in records:
+        if (not isinstance(record,dict)
+                or not isinstance(record.get("record_hash"),str)
+                or not isinstance(record.get("previous_hash"),str)
+                or not isinstance(record.get("timestamp_utc"),str)
+                or not isinstance(record.get("event"),str)
+                or not isinstance(record.get("details"),dict)):
+            raise ValueError("invalid evidence ledger record schema")
+        rows.append({"record_hash":record["record_hash"],"previous_hash":record["previous_hash"],
+                     "timestamp_utc":record["timestamp_utc"],"event":record["event"],
+                     "details":record["details"],"record":record})
     if not rows:return {"submitted":0,"status":"NO_RECORDS"}
     endpoint=base+"/rest/v1/"+urllib.parse.quote(table,safe="") + "?on_conflict=record_hash"
     request=urllib.request.Request(endpoint,data=json.dumps(rows).encode(),

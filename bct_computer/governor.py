@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import os
 import platform
 import time
@@ -134,7 +135,9 @@ def _linux_cpu() -> dict[str, Any]:
     try:
         first = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0].split()
         nums = [int(x) for x in first[1:]]
-        total = sum(nums)
+        # Linux guest and guest_nice counters are already included in user/nice.
+        # Sum the first eight fields only to avoid double-counting guest time.
+        total = sum(nums[:8])
         idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
         return {"load_average_1m_5m_15m": list(os.getloadavg()), "busy_ticks": total - idle, "total_ticks": total, "busy_percent": _busy_percent("Linux", idle, total)}
     except (OSError, ValueError, IndexError):
@@ -184,7 +187,7 @@ def sample_system() -> dict[str, Any]:
 def resource_profile(sample: dict[str, Any]) -> dict[str, Any]:
     """Conservative starting budgets based on physical RAM; operator may tune them."""
     total = sample.get("memory", {}).get("total_bytes")
-    if not isinstance(total, int) or total <= 0:
+    if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
         return {
             "profile": "unknown-conservative", "workload_budget_bytes": 128 * 1024 * 1024,
             "host_reserve_bytes": 1024 * 1024 * 1024, "cache_budget_bytes": 32 * 1024 * 1024,
@@ -212,18 +215,23 @@ def recommendations(sample: dict[str, Any], *, reserve_ratio: float = 0.20) -> l
     """Explain pressure and safe AVA-side responses; this function changes nothing."""
     if not 0.05 <= reserve_ratio <= 0.50:
         raise ValueError("reserve_ratio must be between 0.05 and 0.50")
-    memory = sample.get("memory", {})
+    memory = sample.get("memory", {}) if isinstance(sample, dict) else {}
+    if not isinstance(memory, dict):
+        memory = {}
     ratio = memory.get("available_ratio")
     out: list[dict[str, str]] = []
-    if ratio is None:
-        out.append({"level": "unknown", "code": "MEMORY_TELEMETRY_UNAVAILABLE", "action": "Keep the governor observe-only; do not infer pressure."})
+    if (isinstance(ratio, bool) or not isinstance(ratio, (int, float))
+            or not math.isfinite(ratio) or not 0 <= ratio <= 1):
+        out.append({"level": "unknown", "code": "MEMORY_TELEMETRY_UNAVAILABLE", "action": "Keep the governor observe-only; telemetry is missing or outside valid bounds."})
     elif ratio < 0.08:
         out.append({"level": "critical", "code": "LOW_AVAILABLE_MEMORY", "action": "AVA should stop admitting optional work, pause background indexing, and release only reconstructible AVA-owned caches."})
     elif ratio < reserve_ratio:
         out.append({"level": "warning", "code": "MEMORY_RESERVE_LOW", "action": "AVA should defer noncritical work and reduce its own bounded caches."})
     committed = memory.get("committed_bytes")
     limit = memory.get("commit_limit_bytes")
-    if committed is not None and limit:
+    if (isinstance(committed, (int, float)) and not isinstance(committed, bool)
+            and isinstance(limit, (int, float)) and not isinstance(limit, bool)
+            and math.isfinite(committed) and math.isfinite(limit) and committed >= 0 and limit > 0):
         commit_ratio = committed / limit
         if commit_ratio >= 0.90:
             out.append({"level": "critical", "code": "COMMIT_LIMIT_NEAR", "action": "Do not start additional memory-heavy AVA jobs; investigate commit consumers and preserve OS headroom."})
@@ -237,8 +245,10 @@ def recommendations(sample: dict[str, Any], *, reserve_ratio: float = 0.20) -> l
 class WorkloadGate:
     """In-process admission budget for AVA/BCT-owned tasks, not an OS memory limit."""
     def __init__(self, budget_bytes: int, *, reserve_bytes: int = 0):
-        if budget_bytes <= 0 or reserve_bytes < 0:
-            raise ValueError("invalid workload budget")
+        if (isinstance(budget_bytes, bool) or not isinstance(budget_bytes, int)
+                or isinstance(reserve_bytes, bool) or not isinstance(reserve_bytes, int)
+                or budget_bytes <= 0 or reserve_bytes < 0):
+            raise ValueError("workload and reserve budgets must be non-negative integer bytes")
         self.budget_bytes = int(budget_bytes)
         self.reserve_bytes = int(reserve_bytes)
         self._active: dict[str, int] = {}
@@ -250,10 +260,14 @@ class WorkloadGate:
             return sum(self._active.values())
 
     def admit(self, task_id: str, requested_bytes: int, available_bytes: int | None) -> dict[str, Any]:
-        if not task_id or requested_bytes <= 0:
-            raise ValueError("task_id and positive requested_bytes are required")
+        if (not isinstance(task_id, str) or not task_id
+                or isinstance(requested_bytes, bool) or not isinstance(requested_bytes, int)
+                or requested_bytes <= 0):
+            raise ValueError("task_id and positive integer requested_bytes are required")
         if available_bytes is None:
             return {"admitted": False, "reason": "telemetry_unavailable", "task_id": task_id}
+        if isinstance(available_bytes, bool) or not isinstance(available_bytes, int) or available_bytes < 0:
+            return {"admitted": False, "reason": "invalid_telemetry", "task_id": task_id}
         with self._lock:
             if task_id in self._active:
                 raise ValueError("task already admitted")
@@ -277,8 +291,10 @@ class WorkloadGate:
 class BoundedCache:
     """Byte- and item-bounded LRU for reconstructible AVA data only."""
     def __init__(self, max_bytes: int, max_items: int = 256):
-        if max_bytes <= 0 or max_items <= 0:
-            raise ValueError("cache limits must be positive")
+        if (isinstance(max_bytes, bool) or not isinstance(max_bytes, int)
+                or isinstance(max_items, bool) or not isinstance(max_items, int)
+                or max_bytes <= 0 or max_items <= 0):
+            raise ValueError("cache limits must be positive integer values")
         self.max_bytes, self.max_items = int(max_bytes), int(max_items)
         self._items: OrderedDict[str, tuple[Any, int]] = OrderedDict()
         self.bytes = 0
@@ -293,8 +309,10 @@ class BoundedCache:
             return item[0]
 
     def put(self, key: str, value: Any, size_bytes: int) -> list[str]:
-        if not key or size_bytes < 0:
-            raise ValueError("invalid cache entry")
+        if (not isinstance(key, str) or not key
+                or isinstance(size_bytes, bool) or not isinstance(size_bytes, int)
+                or size_bytes < 0):
+            raise ValueError("cache key and non-negative integer size are required")
         with self._lock:
             old = self._items.pop(key, None)
             if size_bytes > self.max_bytes:

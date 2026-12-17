@@ -76,6 +76,8 @@ class BraidStore:
         if os.name == "posix" and (stat.S_IMODE(self.cold_dir.stat().st_mode) & 0o077):
             raise PermissionError("BraidStore cold directory must be private (mode 0700) on POSIX")
         self.db_path = self.root / "braid.sqlite3"
+        if self.db_path.is_symlink():
+            raise TierIntegrityError("BraidStore database path cannot be a symlink")
         self.warm_max_bytes = int(warm_max_bytes)
         self.compression_level = compression_level
         self.hot = BoundedCache(hot_max_bytes, hot_max_items)
@@ -103,7 +105,26 @@ class BraidStore:
     def _blob_path(self, digest: str) -> Path:
         if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
             raise TierIntegrityError("invalid content digest")
-        return self.cold_dir / digest[:2] / (digest[2:] + ".z")
+        if self.cold_dir.is_symlink():
+            raise TierIntegrityError("cold storage directory cannot be a symlink")
+        shard = self.cold_dir / digest[:2]
+        if shard.is_symlink():
+            raise TierIntegrityError("cold storage shard cannot be a symlink")
+        resolved_shard = shard.resolve()
+        if self.cold_dir.resolve() not in resolved_shard.parents:
+            raise TierIntegrityError("cold storage shard escapes the store root")
+        return shard / (digest[2:] + ".z")
+
+    @staticmethod
+    def _require_regular_blob(path: Path) -> None:
+        if path.is_symlink():
+            raise TierIntegrityError("cold object cannot be a symlink")
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            raise
+        if not stat.S_ISREG(mode):
+            raise TierIntegrityError("cold object must be a regular file")
 
     def _decode(self, compressed: bytes, digest: str) -> tuple[bytes, Any]:
         try:
@@ -155,7 +176,8 @@ class BraidStore:
         compressed = zlib.compress(raw, self.compression_level)
         target = self._blob_path(digest)
         with self._lock:
-            if target.exists():
+            if target.exists() or target.is_symlink():
+                self._require_regular_blob(target)
                 existing = target.read_bytes()
                 self._decode(existing, digest)
                 if existing != compressed:
@@ -175,18 +197,30 @@ class BraidStore:
                 self.db.rollback()
                 raise
             self._warm_insert(digest, compressed)
-            self.hot.put(key, value, len(raw))
+            # Cache immutable canonical bytes, not caller-mutable Python objects.
+            self.hot.put(key, (digest, raw), len(raw))
         return {"key": key, "sha256": digest, "raw_bytes": len(raw), "compressed_bytes": len(compressed)}
 
     def get(self, key: str) -> Any:
         with self._lock:
-            cached = self.hot.get(key)
-            if cached is not None:
-                return cached
             row = self.db.execute("SELECT digest,raw_size FROM objects WHERE key=?", (key,)).fetchone()
             if row is None:
+                self.hot.delete(key)
                 raise KeyError(key)
             digest, expected_size = row
+            cached = self.hot.get(key)
+            if cached is not None:
+                if (not isinstance(cached, tuple) or len(cached) != 2
+                        or cached[0] != digest or not isinstance(cached[1], bytes)
+                        or len(cached[1]) != expected_size
+                        or hashlib.sha256(cached[1]).hexdigest() != digest):
+                    self.hot.delete(key)
+                    raise TierIntegrityError("HOT cache entry failed digest or metadata verification")
+                try:
+                    return json.loads(cached[1].decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self.hot.delete(key)
+                    raise TierIntegrityError("HOT cache entry is not valid JSON") from exc
             warm = self.db.execute("SELECT payload FROM warm_cache WHERE digest=?", (digest,)).fetchone()
             compressed = bytes(warm[0]) if warm else None
             if warm:
@@ -204,6 +238,7 @@ class BraidStore:
             if compressed is None:
                 path = self._blob_path(digest)
                 try:
+                    self._require_regular_blob(path)
                     compressed = path.read_bytes()
                 except OSError as exc:
                     raise TierIntegrityError("cold object is missing") from exc
@@ -211,7 +246,7 @@ class BraidStore:
                 if len(raw) != expected_size:
                     raise TierIntegrityError("cold object size mismatch")
                 self._warm_insert(digest, compressed)
-            self.hot.put(key, value, len(raw))
+            self.hot.put(key, (digest, raw), len(raw))
             return value
 
     def delete(self, key: str) -> bool:
@@ -230,6 +265,7 @@ class BraidStore:
             for key, digest, expected_size in rows:
                 path = self._blob_path(digest)
                 try:
+                    self._require_regular_blob(path)
                     raw, _ = self._decode(path.read_bytes(), digest)
                 except OSError as exc:
                     raise TierIntegrityError(f"missing cold object for key {key!r}") from exc
@@ -242,7 +278,8 @@ class BraidStore:
         with self._lock:
             object_count, unique_blobs = self.db.execute("SELECT COUNT(*),COUNT(DISTINCT digest) FROM objects").fetchone()
             warm_bytes, warm_items = self.db.execute("SELECT COALESCE(SUM(size_bytes),0),COUNT(*) FROM warm_cache").fetchone()
-            cold_bytes = sum(p.stat().st_size for p in self.cold_dir.rglob("*.z") if p.is_file())
+            cold_bytes = sum(p.lstat().st_size for p in self.cold_dir.rglob("*.z")
+                             if not p.is_symlink() and stat.S_ISREG(p.lstat().st_mode))
             return {
                 "hot": {"items": self.hot.item_count, "bytes": self.hot.byte_count, "max_bytes": self.hot.max_bytes},
                 "warm": {"items": warm_items, "bytes": warm_bytes, "max_bytes": self.warm_max_bytes},

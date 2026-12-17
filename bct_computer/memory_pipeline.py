@@ -49,12 +49,19 @@ class MemoryBraidPipeline:
         self.max_age_seconds,self.clock=max_age_seconds,clock
         self._hot: dict[str,dict[str,Any]]={}; self.events:list[dict[str,Any]]=[]
         self._event_lock=threading.RLock()
+        self._process_lock=threading.RLock()
         self.ledger=HashChainLedger(self.root/"gate-evidence.jsonl")
+
+    def _assert_storage_dirs(self) -> None:
+        for directory in (self.root, self.warm, self.cold, self.quarantine):
+            if directory.is_symlink() or not directory.is_dir():
+                raise AdmissionRejected("verify", "memory storage directory is missing or unsafe")
 
     @property
     def hot(self):
         """Read-only snapshot; callers cannot mutate the internal HOT index."""
-        return MappingProxyType(copy.deepcopy(self._hot))
+        with self._process_lock:
+            return MappingProxyType(copy.deepcopy(self._hot))
 
     def _gate(self,name:str,passed:bool,reason:str,digest:str)->dict[str,Any]:
         event={"gate":name,"passed":bool(passed),"reason":reason,"sha256":digest,
@@ -65,20 +72,42 @@ class MemoryBraidPipeline:
             self.ledger.append("MEMORY_GATE",event)
         return event
 
-    def _process(self,*,memory_id:str,payload:dict[str,Any],provenance:dict[str,Any],
-                 expected_sha256:str|None,dependencies:list[str]|None,admit_hot:bool)->dict[str,Any]:
+    def _process_locked(self,*,memory_id:str,payload:dict[str,Any],provenance:dict[str,Any],
+                        expected_sha256:str|None,dependencies:list[str]|None,admit_hot:bool)->dict[str,Any]:
+        self._assert_storage_dirs()
         if not isinstance(memory_id,str) or not memory_id or len(memory_id)>256: raise ValueError("invalid memory_id")
         if not isinstance(payload,dict) or not isinstance(provenance,dict): raise ValueError("payload and provenance must be objects")
         dependencies=[] if dependencies is None else dependencies
         if not isinstance(dependencies,list) or any(not isinstance(x,str) or not x for x in dependencies):
             raise ValueError("dependencies must be non-empty strings")
-        digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(); pocket_id=uuid.uuid4().hex
-        envelope={"memory_id":memory_id,"payload":payload,"provenance":provenance,"dependencies":dependencies,
+        payload_bytes=canonical_bytes(payload)
+        safe_payload=json.loads(payload_bytes.decode("utf-8"))
+        safe_provenance=json.loads(canonical_bytes(provenance).decode("utf-8"))
+        safe_dependencies=list(dependencies)
+        digest=hashlib.sha256(payload_bytes).hexdigest()
+        identity_suffix="."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json"
+        existing_paths=list(self.cold.glob("*"+identity_suffix))
+        if len(existing_paths)>1:
+            raise AdmissionRejected("verify","multiple COLD objects claim the same memory identity")
+        if existing_paths:
+            existing_path=existing_paths[0]
+            if existing_path.is_symlink() or not existing_path.is_file():
+                raise AdmissionRejected("verify","existing COLD identity path is unsafe")
+            try:
+                existing=json.loads(existing_path.read_text(encoding="utf-8"))
+                existing_digest=hashlib.sha256(canonical_bytes(existing["payload"])).hexdigest()
+            except (OSError,ValueError,KeyError,TypeError) as exc:
+                raise AdmissionRejected("verify","existing COLD identity is malformed") from exc
+            if (existing.get("memory_id")!=memory_id or existing.get("sha256")!=existing_digest
+                    or existing_digest!=digest):
+                raise AdmissionRejected("validate","memory_id is already bound to different or invalid content")
+        pocket_id=uuid.uuid4().hex
+        envelope={"memory_id":memory_id,"payload":safe_payload,"provenance":safe_provenance,"dependencies":safe_dependencies,
                   "sha256":digest,"pocket_id":pocket_id}
         pocket=self.warm/(pocket_id+".json"); _atomic_write(pocket,canonical_bytes(envelope))
         try:
-            gates=[self._certify(provenance,digest),self._verify(pocket,digest,expected_sha256),
-                   self._validate(payload,provenance,dependencies)]
+            gates=[self._certify(safe_provenance,digest),self._verify(pocket,digest,expected_sha256),
+                   self._validate(safe_payload,safe_provenance,safe_dependencies)]
         except Exception:
             target=self.quarantine/(pocket_id+".json")
             if pocket.exists(): os.replace(pocket,target)
@@ -114,13 +143,25 @@ class MemoryBraidPipeline:
             if pocket.exists(): os.replace(pocket,target)
             raise
         if admit_hot:
-            self._hot[memory_id]={"payload":payload,"sha256":digest,"provenance":provenance,
-                                 "dependencies":dependencies,"pocket_id":pocket_id}
+            self._hot[memory_id]={"payload":safe_payload,"sha256":digest,"provenance":safe_provenance,
+                                 "dependencies":safe_dependencies,"pocket_id":pocket_id}
             result.update({"admitted":True,"archived":False,"hot_admitted":True,"state":"HOT"})
         else:
             result.update({"admitted":False,"archived":True,"hot_admitted":False,"state":"COLD"})
         result["cold_path"]=str(cold_path)
         return result
+
+    def _process(self, *, memory_id: str, payload: dict[str, Any], provenance: dict[str, Any],
+                 expected_sha256: str | None, dependencies: list[str] | None,
+                 admit_hot: bool) -> dict[str, Any]:
+        # Serialize the pocket/gate/COLD/HOT transition so two admissions cannot
+        # interleave and overwrite the same logical memory identity.
+        with self._process_lock:
+            return self._process_locked(
+                memory_id=memory_id, payload=payload, provenance=provenance,
+                expected_sha256=expected_sha256, dependencies=dependencies,
+                admit_hot=admit_hot,
+            )
 
     def admit(self,*,memory_id:str,payload:dict[str,Any],provenance:dict[str,Any],
               expected_sha256:str|None=None,dependencies:list[str]|None=None)->dict[str,Any]:
@@ -159,6 +200,12 @@ class MemoryBraidPipeline:
         return self._gate("validate",passed,reason,hashlib.sha256(canonical_bytes(payload)).hexdigest())
 
     def retrieve_cold(self,memory_id:str,digest:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
+        self._assert_storage_dirs()
+        if not isinstance(memory_id,str) or not memory_id or len(memory_id)>256:
+            raise AdmissionRejected("verify","invalid COLD memory identity")
+        if (not isinstance(digest,str) or len(digest)!=64
+                or any(char not in "0123456789abcdef" for char in digest)):
+            raise AdmissionRejected("verify","invalid COLD content digest")
         path=self.cold/(digest+"."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json")
         if path.is_symlink() or not path.is_file(): raise AdmissionRejected("verify","COLD object missing or unsafe")
         envelope=json.loads(path.read_text(encoding="utf-8"))
@@ -168,14 +215,20 @@ class MemoryBraidPipeline:
                           expected_sha256=digest,dependencies=dependencies or envelope.get("dependencies",[]))
 
     def retrieve_cold_by_id(self,memory_id:str,*,provenance:dict[str,Any],dependencies:list[str]|None=None)->dict[str,Any]:
+        self._assert_storage_dirs()
+        if not isinstance(memory_id,str) or not memory_id or len(memory_id)>256:
+            raise AdmissionRejected("verify","invalid COLD memory identity")
         suffix="."+hashlib.sha256(memory_id.encode("utf-8")).hexdigest()+".json"
         matches=[p for p in self.cold.glob("*"+suffix) if not p.is_symlink() and p.is_file()]
         if len(matches)!=1: raise KeyError(memory_id)
         envelope=json.loads(matches[0].read_text(encoding="utf-8"))
         return self.retrieve_cold(memory_id,envelope["sha256"],provenance=provenance,dependencies=dependencies)
 
-    def demote(self,memory_id:str)->bool: return self._hot.pop(memory_id,None) is not None
+    def demote(self,memory_id:str)->bool:
+        with self._process_lock:
+            return self._hot.pop(memory_id,None) is not None
     def status(self)->dict[str,int]:
-        return {"hot_items":len(self._hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
-                "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
-                "gate_events":len(self.events)}
+        with self._process_lock:
+            return {"hot_items":len(self._hot),"warm_pockets":len(list(self.warm.glob("*.json"))),
+                    "cold_objects":len(list(self.cold.glob("*.json"))),"quarantined":len(list(self.quarantine.glob("*.json"))),
+                    "gate_events":len(self.events)}
