@@ -1,8 +1,10 @@
+> **Archived note (2026-12-17).** This page documents a local adapter that reused hash-ledger, HMAC-envelope, checkpoint and verification modules from a third-party zip. The zip arrived with the source label below; that label is unverified, is kept here only as provenance, and makes no claim about the code. Nothing in this page is part of the Navy evidence material (`one-room/navy-evidence-sheet.md`, `docs/NAVY_*`). Moved out of `one-room/app/docs/` so it is not read as evidence.
+
 # UAP Reverse-Engineering Stitch Brick Adapter
 
 ## Source
 
-- Package: `C:\Users\johna\Downloads\IronLink3_SBT800_TwoNode.zip`
+- Package: `%USERPROFILE%\Downloads\IronLink3_SBT800_TwoNode.zip`
 - Source label: `UAP_REVERSE_ENGINEERING_SOURCE_ZIP`
 - Origin status: `UNVERIFIED_SOURCE_LABEL_ONLY`
 - Install decision: `ADAPT_SAFE_LOCAL_MODULES_ONLY`
