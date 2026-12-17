@@ -25,6 +25,16 @@ This notice is informational. It does not imply that any particular search resul
 - `windows/Install-BCTComputer.ps1`: non-destructive developer bootstrap.
 - `tests/`: deterministic unit tests for the reference runtime.
 
+## New experimental computation: TMBR-1
+
+The research branch `research/triaxial-mobius-routing-v1` adds the **Triaxial Möbius-style Braid Router (TMBR-1)**:
+- a finite 3 × 3 × 3 cell graph with bidirectional movement;
+- a reversible X-boundary seam that reflects Y and flips orientation parity;
+- ordered anchor checkpoints and blocked-cell logic constraints;
+- breadth-first shortest-path routing and a separate route verifier.
+
+This is an experimental graph computation, not a production scheduler or security feature. See [the model specification](docs/TMBR1_TRIAXIAL_MOBIUS_ROUTER.md) and [initial graph experiment](docs/TMBR1_INITIAL_GRAPH_EXPERIMENT.md). Reproduce with `python -m unittest tests.test_triaxial -v` and `python experiments/benchmark_tmbr1.py`.
+
 ## Product boundary
 
 BCT Computer runs above the host operating system as a least-privilege user-mode layer. Windows and Linux retain kernel, scheduling, memory management, driver, and security authority. The current runtime has Windows and Linux observation prototypes; the full Linux attack-surface reduction workflow is not implemented.
