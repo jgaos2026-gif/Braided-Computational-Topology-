@@ -70,7 +70,10 @@ class HashChainLedger:
         if not self.path.exists(): return previous
         with self.path.open("r", encoding="utf-8") as f:
             for number, line in enumerate(f, 1):
-                item = json.loads(line); supplied = item.pop("record_hash", None)
+                item = json.loads(line)
+                if not isinstance(item, dict) or line != json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n":
+                    raise ValueError("Ledger record bytes are not canonical at line " + str(number))
+                supplied = item.pop("record_hash", None)
                 if item.get("previous_hash") != previous: raise ValueError("Ledger predecessor mismatch at line " + str(number))
                 canonical = json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                 actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -173,7 +176,14 @@ class IntegrityStore:
         self.ledger.append("BASELINE_ENROLLED", {"files": len(m["files"]), "manifest_sha256": hashlib.sha256(data).hexdigest()}); return m
     def scan(self):
         if not self.manifest_path.is_file(): raise FileNotFoundError("Run enroll() before scan()")
-        expected = json.loads(self.manifest_path.read_text(encoding="utf-8"))["files"]
+        raw = self.manifest_path.read_bytes()
+        enrolled = [r for r in self.ledger.read_records(limit=10**9) if r.get("event") == "BASELINE_ENROLLED"]
+        if not enrolled or enrolled[-1].get("details", {}).get("manifest_sha256") != hashlib.sha256(raw).hexdigest():
+            # The manifest must be the one the verified ledger recorded at enroll(); an edited
+            # manifest would otherwise turn tampered files into OK results.
+            self.ledger.append("INTEGRITY_SCAN_REFUSED", {"reason": "manifest does not match ledger-recorded baseline"})
+            raise ValueError("Manifest does not match the ledger-recorded baseline; refusing to scan")
+        expected = json.loads(raw.decode("utf-8"))["files"]
         actual = {p.relative_to(self.root).as_posix(): p for p in self._files()}; results=[]
         for rel in sorted(set(expected) | set(actual)):
             if rel not in expected: status, old, new = "UNEXPECTED", None, sha256_file(actual[rel])
